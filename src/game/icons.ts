@@ -15,8 +15,22 @@ function gid(light: string, deep: string): { id: string; def: string } {
   };
 }
 
-function glossy(body: string, defs = ""): string {
-  return `<defs>${defs}</defs><ellipse cx="32" cy="55" rx="16" ry="4.2" fill="#3a2418" opacity="0.2"/>${body}`;
+function face(x = 32, y = 40, s = 0.8): string {
+  const eye = 1.7 * s;
+  return `<g>
+    <ellipse cx="${x - 4.6 * s}" cy="${y}" rx="${eye}" ry="${eye * 1.15}" fill="#4a342c"/>
+    <ellipse cx="${x + 4.6 * s}" cy="${y}" rx="${eye}" ry="${eye * 1.15}" fill="#4a342c"/>
+    <ellipse cx="${x - 5.1 * s}" cy="${y - 0.55 * s}" rx="${0.5 * s}" ry="${0.65 * s}" fill="#fff"/>
+    <ellipse cx="${x + 4.1 * s}" cy="${y - 0.55 * s}" rx="${0.5 * s}" ry="${0.65 * s}" fill="#fff"/>
+    <ellipse cx="${x - 7.6 * s}" cy="${y + 2.1 * s}" rx="${2.1 * s}" ry="${1.15 * s}" fill="#ff7aa2" opacity=".8"/>
+    <ellipse cx="${x + 7.6 * s}" cy="${y + 2.1 * s}" rx="${2.1 * s}" ry="${1.15 * s}" fill="#ff7aa2" opacity=".8"/>
+    <path d="M${x - 2.1 * s} ${y + 3.1 * s} q${2.1 * s} ${2.3 * s} ${4.2 * s} 0" stroke="#e46878" stroke-width="${1.15 * s}" fill="none" stroke-linecap="round"/>
+  </g>`;
+}
+
+function glossy(body: string, defs = "", at?: [number, number, number] | false): string {
+  const mark = at === false ? "" : face(at?.[0] ?? 32, at?.[1] ?? 40, at?.[2] ?? 0.78);
+  return `<defs>${defs}</defs><ellipse cx="32" cy="56" rx="16" ry="3.6" fill="#e89ab8" opacity="0.28"/>${body}${mark}`;
 }
 
 function cup(liquid: string, deep: string, foam: string, tier: number, extra = ""): string {
@@ -42,7 +56,7 @@ function cake(color: string, deep: string, cream: string, tier: number): string 
   for (let i = 0; i < layers; i++) {
     const width = 34 - i * 3;
     y -= 9;
-    body += `<rect x="${32 - width / 2}" y="${y}" width="${width}" height="9" rx="3" fill="${i % 2 ? cream : `url(#${g.id})`}" stroke="#6b4636" stroke-width="1.6"/>`;
+    body += `<rect x="${32 - width / 2}" y="${y}" width="${width}" height="10" rx="5" fill="${i % 2 ? cream : `url(#${g.id})`}" stroke="#7a4a3a" stroke-width="1.8"/>`;
   }
   if (tier >= 4) body += `<ellipse cx="32" cy="${y + 2}" rx="6" ry="2.4" fill="#fff" opacity=".65"/>`;
   if (tier >= 7) body += `<circle cx="24" cy="${y + 10}" r="2.2" fill="#ff5d7a"/><circle cx="40" cy="${y + 8}" r="2" fill="#ffe56a"/>`;
@@ -54,7 +68,7 @@ function fruit(color: string, deep: string, leaf: string, tier: number): string 
   if (tier <= 2) {
     const g = gid(color, deep);
     return glossy(
-      `<ellipse cx="32" cy="38" rx="15" ry="17" fill="url(#${g.id})" stroke="#6b4636" stroke-width="2.2"/>
+      `<ellipse cx="32" cy="37" rx="18" ry="18" fill="url(#${g.id})" stroke="#7a4a3a" stroke-width="2.4"/>
       <path d="M24 24 c7-12 16-8 16 2 c-6 2-12 1-16-2z" fill="${leaf}" stroke="#2f6b3a" stroke-width="1.4"/>
       <ellipse cx="26" cy="34" rx="4" ry="6" fill="#fff" opacity=".45"/>`,
       g.def,
@@ -104,17 +118,17 @@ function jar(color: string, deep: string, tier: number): string {
 }
 
 const LOOK: Record<ChainId, { a: string; deep: string; b: string; family: "cup" | "cake" | "fruit" | "cold" | "jar"; leaf?: string }> = {
-  coffee: { a: "#c4845a", deep: "#5a301c", b: "#fff4ea", family: "cup" },
-  berry: { a: "#ff5d7a", deep: "#c41e45", b: "#fff", family: "fruit", leaf: "#3ecf6e" },
-  bake: { a: "#ffb703", deep: "#e07a1a", b: "#fff6ea", family: "cake" },
-  tea: { a: "#8fd16a", deep: "#3d8f45", b: "#f3ffe8", family: "cup" },
-  ice: { a: "#d7f6ff", deep: "#3aaed0", b: "#fff", family: "cold" },
-  cocoa: { a: "#a86b45", deep: "#4a2818", b: "#f6d7bc", family: "cake" },
-  citrus: { a: "#ffe14a", deep: "#f0a202", b: "#fff6d0", family: "fruit", leaf: "#7ed957" },
-  nut: { a: "#e7a15a", deep: "#8a4b22", b: "#fff1dc", family: "jar" },
-  bloom: { a: "#ff8ac4", deep: "#d43b86", b: "#fff0f6", family: "fruit", leaf: "#5dce74" },
-  cream: { a: "#ffe08a", deep: "#f2b84a", b: "#fffaf0", family: "cake" },
-  honey: { a: "#ffd15a", deep: "#e09a12", b: "#fff6d2", family: "jar" },
+  coffee: { a: "#f0a56a", deep: "#c46a32", b: "#fff6ee", family: "cup" },
+  berry: { a: "#ff4f86", deep: "#e21858", b: "#fff", family: "fruit", leaf: "#5ee07a" },
+  bake: { a: "#ffc43a", deep: "#ff8a1e", b: "#fff8ee", family: "cake" },
+  tea: { a: "#9eec6a", deep: "#3cb85a", b: "#f4ffe8", family: "cup" },
+  ice: { a: "#c8f4ff", deep: "#3ec4ea", b: "#fff", family: "cold" },
+  cocoa: { a: "#d4895c", deep: "#8a4030", b: "#ffd8c0", family: "cake" },
+  citrus: { a: "#ffe14a", deep: "#ffb703", b: "#fff8c8", family: "fruit", leaf: "#7eef62" },
+  nut: { a: "#ffb46a", deep: "#e07a32", b: "#fff3e4", family: "jar" },
+  bloom: { a: "#ff7ec8", deep: "#f04498", b: "#ffe8f4", family: "fruit", leaf: "#6ee08a" },
+  cream: { a: "#ffe08a", deep: "#ffc14a", b: "#fffaf0", family: "cake" },
+  honey: { a: "#ffd15a", deep: "#ffb020", b: "#fff6d2", family: "jar" },
 };
 
 export function itemIcon(chain: ChainId, tier: number): string {
@@ -123,10 +137,12 @@ export function itemIcon(chain: ChainId, tier: number): string {
   if (chain === "coffee" && step === 1) {
     const bean = gid("#a86b45", "#4a2818");
     return svg(glossy(
-      `<ellipse cx="26" cy="36" rx="8" ry="12" fill="url(#${bean.id})" stroke="#3a2014" stroke-width="2" transform="rotate(-28 26 36)"/>
-      <ellipse cx="40" cy="34" rx="8" ry="12" fill="url(#${bean.id})" stroke="#3a2014" stroke-width="2" transform="rotate(22 40 34)"/>
-      <path d="M24 30 q2 8 0 14" stroke="#f6d2b0" stroke-width="1.4" fill="none"/>`,
+      `<ellipse cx="26" cy="36" rx="9" ry="13" fill="url(#${bean.id})" stroke="#6b3a28" stroke-width="2.2" transform="rotate(-28 26 36)"/>
+      <ellipse cx="40" cy="34" rx="9" ry="13" fill="url(#${bean.id})" stroke="#6b3a28" stroke-width="2.2" transform="rotate(22 40 34)"/>
+      <path d="M24 30 q2 8 0 14" stroke="#f6d2b0" stroke-width="1.4" fill="none"/>
+      ${face(24, 36, 0.62)}${face(40, 34, 0.62)}`,
       bean.def,
+      false,
     ));
   }
   if (chain === "coffee" && step === 2) return svg(jar("#d7b08a", "#8a5a32", 2));
@@ -148,6 +164,8 @@ export function itemIcon(chain: ChainId, tier: number): string {
       <path d="M32 48 C48 34 52 18 36 12 C34 26 32 36 32 48 Z" fill="#7ed957" stroke="#1f6b38" stroke-width="2"/>
       <path d="M32 14 v30" stroke="#146b32" stroke-width="1.8"/>
       <ellipse cx="28" cy="24" rx="3" ry="5" fill="#fff" opacity=".35"/>`,
+      "",
+      [32, 36, 0.55],
     ));
   }
   if ((chain === "nut" || chain === "honey") && step === 1) return svg(jar(look.a, look.deep, 1));
@@ -166,12 +184,13 @@ export function generatorIcon(chain: ChainId): string {
   const g = gid("#fff8ee", "#f0d8bc");
   const hopper = gid(look.a, look.deep);
   return svg(glossy(
-    `<rect x="12" y="28" width="36" height="22" rx="7" fill="url(#${g.id})" stroke="#6b4636" stroke-width="2.3"/>
-    <rect x="20" y="12" width="18" height="18" rx="5" fill="url(#${hopper.id})" stroke="#6b4636" stroke-width="2"/>
+    `<rect x="10" y="26" width="40" height="24" rx="12" fill="url(#${g.id})" stroke="#7a4a3a" stroke-width="2.4"/>
+    <rect x="20" y="10" width="20" height="18" rx="8" fill="url(#${hopper.id})" stroke="#7a4a3a" stroke-width="2"/>
     <circle cx="42" cy="38" r="6" fill="#fff" stroke="#6b4636" stroke-width="1.8"/>
     <path d="M18 38 h14" stroke="${look.deep}" stroke-width="3" stroke-linecap="round"/>
     <path d="M46 10 l2 5 h5 l-4 3 1.5 5-4.5-3-4.5 3 1.5-5-4-3h5z" fill="#7ecbff" stroke="#1d6f9a" stroke-width="1"/>`,
     g.def + hopper.def,
+    [30, 40, 0.7],
   ));
 }
 
@@ -245,6 +264,44 @@ export function faceIcon(look: Look, skin: string, hairColor: string): string {
     <circle cx="24" cy="40" r="2" fill="#f2a0a0" opacity=".7"/>
     <circle cx="40" cy="40" r="2" fill="#f2a0a0" opacity=".7"/>
   `);
+}
+
+export type MascotMood = "idle" | "happy" | "cheer" | "wow";
+
+export function mascotIcon(mood: MascotMood = "idle"): string {
+  const happy = mood === "happy" || mood === "cheer";
+  const eyes = happy
+    ? `<path d="M30 40 q4 4 8 0" stroke="#4a342c" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+       <path d="M46 40 q4 4 8 0" stroke="#4a342c" stroke-width="1.7" fill="none" stroke-linecap="round"/>`
+    : `<ellipse cx="34" cy="40" rx="2.1" ry="2.5" fill="#4a342c"/>
+       <ellipse cx="50" cy="40" rx="2.1" ry="2.5" fill="#4a342c"/>
+       <ellipse cx="33.3" cy="39.2" rx="0.7" ry="0.8" fill="#fff"/>
+       <ellipse cx="49.3" cy="39.2" rx="0.7" ry="0.8" fill="#fff"/>`;
+  const mouth =
+    mood === "wow"
+      ? `<ellipse cx="42" cy="48" rx="3" ry="3.4" fill="#e46878"/>`
+      : mood === "cheer"
+        ? `<path d="M34 46 q8 8 16 0" stroke="#e46878" stroke-width="1.8" fill="#ffb0c4" stroke-linecap="round"/>`
+        : `<path d="M36 47 q6 5 12 0" stroke="#e46878" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+  const spark = mood === "cheer" ? `<path d="M64 18 l1.2 3 h3 l-2.4 1.8.9 3-2.7-1.8-2.7 1.8.9-3L63 21h3z" fill="#ffe56a"/>` : "";
+  return svg(
+    `<ellipse cx="42" cy="74" rx="18" ry="4" fill="#e89ab8" opacity=".35"/>
+    <path d="M24 34 l-6-12 12 6 z" fill="#f6c27a" stroke="#c4844a" stroke-width="1.6"/>
+    <path d="M60 34 l6-12 -12 6 z" fill="#f6c27a" stroke="#c4844a" stroke-width="1.6"/>
+    <ellipse cx="22" cy="28" rx="3" ry="2" fill="#ff8ab0"/>
+    <ellipse cx="62" cy="28" rx="3" ry="2" fill="#ff8ab0"/>
+    <ellipse cx="42" cy="46" rx="20" ry="18" fill="#f6c56a" stroke="#e09a3a" stroke-width="2"/>
+    <ellipse cx="42" cy="30" rx="16" ry="8" fill="#fff6ea" stroke="#f0d2b0" stroke-width="1"/>
+    <ellipse cx="34" cy="28" rx="4" ry="2" fill="#fff" opacity=".8"/>
+    ${eyes}
+    <ellipse cx="28" cy="44" rx="3.2" ry="1.8" fill="#ff7aa2" opacity=".85"/>
+    <ellipse cx="56" cy="44" rx="3.2" ry="1.8" fill="#ff7aa2" opacity=".85"/>
+    ${mouth}
+    <path d="M30 58 h24 v8 a6 6 0 0 1-6 6 h-12 a6 6 0 0 1-6-6 z" fill="#ff8ab8"/>
+    <circle cx="42" cy="62" r="1.6" fill="#fff"/>
+    ${spark}`,
+    "0 0 84 84",
+  );
 }
 
 export function heroIcon(): string {

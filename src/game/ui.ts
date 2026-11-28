@@ -1,4 +1,4 @@
-import { playCheer, playChest, playCoin, playDeny, playMerge, playSpawn, prepAudio, syncMusic } from "./audio";
+import { installAudio, isIOSAudio, noteVisibility, playCheer, playChest, playCoin, playDeny, playMerge, playSpawn, prepAudio, syncMusic } from "./audio";
 import { EVENT_MS, decorCoinCost, decorStarCost, lockPrice, storagePrice } from "./balance";
 import {
   CHAIN_LIST,
@@ -22,6 +22,7 @@ import {
   faceIcon,
   generatorIcon,
   heroIcon,
+  mascotIcon,
   iconBolt,
   iconBook,
   iconBubble,
@@ -60,6 +61,7 @@ import {
   pieceAt,
   xpToNext,
 } from "./logic";
+import type { MascotMood } from "./icons";
 import type { ChainId, Fx, Piece, Ref, Result } from "./types";
 
 type Modal =
@@ -197,7 +199,7 @@ function paintClock(): void {
   if (changed) save();
 }
 
-function pieceHTML(piece: Piece, anim = ""): string {
+function pieceHTML(piece: Piece, anim = "", delay = ""): string {
   const icon =
     piece.kind === "item" ? itemIcon(piece.chainId, piece.tier) : piece.kind === "generator" ? generatorIcon(piece.chainId) : toolIcon(piece.tool, piece.tier);
   const extra =
@@ -205,7 +207,8 @@ function pieceHTML(piece: Piece, anim = ""): string {
       ? `<span class="pips">${[1, 2, 3, 4].map((n) => `<i class="${n <= piece.level ? "on" : ""}"></i>`).join("")}</span><i class="strip" style="background:${chainColor(piece.chainId)}"></i>`
       : `<span class="badge">${piece.tier}</span>`;
   const juicy = piece.kind === "tool" || (piece.kind === "item" && piece.tier >= 8) ? "sparkle" : "";
-  return `<span class="piece ${piece.kind === "generator" ? "is-machine" : ""} ${juicy} ${anim}">${icon}${extra}</span>`;
+  const wait = !anim && delay ? ` style="animation-delay:${delay}"` : "";
+  return `<span class="piece ${piece.kind === "generator" ? "is-machine" : ""} ${juicy} ${anim}"${wait}>${icon}${extra}</span>`;
 }
 
 function sheetPiece(): Piece | null {
@@ -369,7 +372,7 @@ function renderBoard(): void {
       }
       const label = piece ? pieceTitle(piece) : locked ? "鎖住的格子" : "空格";
       const bolt = piece?.kind === "generator" ? `<span class="bolt-badge">${iconBolt()}</span>` : "";
-      return `<button type="button" class="${classes.join(" ")}" data-where="board" data-i="${index}" aria-label="${esc(label)}">${piece ? pieceHTML(piece, anim) : locked ? `<span class="lock">鎖</span>` : ""}${bolt}</button>`;
+      return `<button type="button" class="${classes.join(" ")}" data-where="board" data-i="${index}" aria-label="${esc(label)}">${piece ? pieceHTML(piece, anim, `${(index % 7) * 0.12}s`) : locked ? `<span class="lock">鎖</span>` : ""}${bolt}</button>`;
     })
     .join("");
 }
@@ -695,9 +698,10 @@ function journeyHTML(): string {
 
 function soundHTML(): string {
   return `<div class="stack">
-      <button type="button" class="act" data-act="toggle-sfx">音效：${game.state.sound ? "開" : "關"}</button>
-      <button type="button" class="act" data-act="toggle-music">音樂：${game.state.music ? "開" : "關"}</button>
+      <button type="button" class="sound-toggle ${game.state.sound ? "is-on" : ""}" data-act="toggle-sfx"><b>音效</b><span>${game.state.sound ? "開著" : "關了"}</span></button>
+      <button type="button" class="sound-toggle ${game.state.music ? "is-on" : ""}" data-act="toggle-music"><b>音樂</b><span>${game.state.music ? "開著" : "關了"}</span></button>
       <button type="button" class="act" data-act="mute-all">全部靜音</button>
+      <p class="sound-note">聽不到聲音？請關閉靜音模式，再點一下畫面。</p>
     </div>`;
 }
 
@@ -761,8 +765,11 @@ function burst(el: Element, color: string): void {
     const bit = document.createElement("i");
     const angle = (Math.PI * 2 * i) / 14 + (i % 2) * 0.2;
     const dist = 22 + (i % 4) * 10;
-    if (i % 3 === 0) bit.className = "star";
-    bit.style.background = i % 2 ? color : "#ffe56a";
+    const kind = i % 3 === 0 ? "star" : i % 3 === 1 ? "heart" : "spark";
+    bit.className = kind;
+    if (kind === "spark") bit.style.background = "#fff";
+    else if (kind === "heart") bit.style.background = "#ff5d93";
+    else bit.style.background = i % 2 ? color : "#ffe56a";
     bit.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
     bit.style.setProperty("--dy", `${Math.sin(angle) * dist}px`);
     node.appendChild(bit);
@@ -840,8 +847,8 @@ function burstAt(x: number, y: number, color: string): void {
   for (let i = 0; i < 10; i++) {
     const bit = document.createElement("i");
     const angle = (Math.PI * 2 * i) / 10;
-    bit.className = i % 2 ? "star" : "";
-    bit.style.background = color;
+    bit.className = i % 2 ? "heart" : "spark";
+    bit.style.background = i % 2 ? "#ff5d93" : color;
     bit.style.setProperty("--dx", `${Math.cos(angle) * (18 + i * 3)}px`);
     bit.style.setProperty("--dy", `${Math.sin(angle) * (18 + i * 3)}px`);
     node.appendChild(bit);
@@ -878,6 +885,34 @@ function buzz(ms: number): void {
 }
 
 let cheerFace = "";
+let mascotTimer = 0;
+const MASCOT_LINES = ["布蕾在這裡！", "再合成一個嘛", "今天想喝可可", "喵，甜甜的"];
+let mascotLine = 0;
+
+function pokeMascot(mood: MascotMood, line: string): void {
+  const btn = document.getElementById("mascot");
+  const body = document.getElementById("mascot-body");
+  const say = document.getElementById("mascot-say");
+  if (!btn || !body || !say) return;
+  body.innerHTML = mascotIcon(mood);
+  say.textContent = line;
+  say.hidden = false;
+  btn.classList.remove("is-happy", "is-cheer", "is-wow");
+  if (mood !== "idle") btn.classList.add(`is-${mood}`);
+  window.clearTimeout(mascotTimer);
+  mascotTimer = window.setTimeout(() => {
+    body.innerHTML = mascotIcon("idle");
+    say.hidden = true;
+    btn.classList.remove("is-happy", "is-cheer", "is-wow");
+  }, 1600);
+}
+
+function showMuteHint(show: boolean): void {
+  const hint = document.getElementById("mute-hint");
+  if (!hint) return;
+  const want = show && isIOSAudio() && (game.state.sound || game.state.music);
+  hint.hidden = !want;
+}
 
 function cheer(coins?: number): void {
   const node = document.createElement("div");
@@ -925,11 +960,14 @@ function applyResult(result: Result, origin?: DOMRect | null, closeOnSuccess = f
     playCheer(game.state.sound);
     burstAt(window.innerWidth / 2, window.innerHeight * 0.38, "#ff8ac4");
     if (!result.levelUps.length) cheer(result.float?.coins);
+    pokeMascot("cheer", "旅人笑了～");
   }
   if (fx?.kind === "chest") {
     const gems = (result.message ?? "").includes("寶石");
     showChest(origin, gems);
+    pokeMascot("wow", "哇，打開了！");
   }
+  if (result.levelUps.length) pokeMascot("cheer", "升級囉！");
   if (fx && (fx.kind === "merge" || fx.kind === "spawn")) {
     if (fx.kind === "merge") {
       const now = Date.now();
@@ -939,6 +977,7 @@ function applyResult(result: Result, origin?: DOMRect | null, closeOnSuccess = f
       shake((fx.tier ?? 1) >= 4 || combo >= 3);
       buzz((fx.tier ?? 1) >= 6 || combo >= 3 ? 18 : 10);
       if (combo >= 2) floatText(origin, `連擊 ×${combo}`);
+      pokeMascot(combo >= 3 ? "cheer" : "happy", combo >= 3 ? "連擊好厲害！" : "合在一起啦！");
     } else playSpawn(game.state.sound);
     window.requestAnimationFrame(() => {
       const el = app.querySelector(`[data-where="${fx.where}"][data-i="${fx.index}"]`);
@@ -978,6 +1017,18 @@ function doAct(el: HTMLElement, origin?: DOMRect): void {
     game.state.guideDone = true;
     save();
     render();
+    return;
+  }
+  if (act === "dismiss-hint") {
+    localStorage.setItem("sweet-journey-mute-hint", "1");
+    const hint = document.getElementById("mute-hint");
+    if (hint) hint.hidden = true;
+    return;
+  }
+  if (act === "mascot") {
+    pokeMascot("happy", MASCOT_LINES[mascotLine % MASCOT_LINES.length]);
+    mascotLine += 1;
+    playSpawn(game.state.sound);
     return;
   }
   if (act === "toggle-bag") {
@@ -1324,7 +1375,14 @@ export function mount(root: HTMLElement): void {
       <section class="stage">
         <div id="orders" class="orders"></div>
       </section>
-      <div class="board-wrap"><div id="board" class="board"></div></div>
+      <button type="button" id="mute-hint" class="mute-hint" data-act="dismiss-hint" hidden>聽不到聲音？請關閉靜音模式</button>
+      <div class="board-wrap">
+        <div id="board" class="board"></div>
+        <button type="button" id="mascot" class="mascot" data-act="mascot" aria-label="布蕾，布丁貓">
+          <span id="mascot-say" class="mascot-bubble" hidden>布蕾在這裡！</span>
+          <span id="mascot-body" class="mascot-body">${mascotIcon("idle")}</span>
+        </button>
+      </div>
       <div id="storage" class="storage"></div>
       <footer id="dock" class="dock"></footer>
     </div>
@@ -1342,7 +1400,12 @@ export function mount(root: HTMLElement): void {
   modalEl = root.querySelector("#modal") as HTMLElement;
   toastEl = root.querySelector("#toast") as HTMLElement;
   fxEl = root.querySelector("#fx") as HTMLElement;
-  root.addEventListener("pointerdown", onDown);
+  installAudio((blocked) => showMuteHint(blocked));
+  root.addEventListener("pointerdown", (event) => {
+    onDown(event);
+    const hint = document.getElementById("mute-hint");
+    if (hint && isIOSAudio() && localStorage.getItem("sweet-journey-mute-hint") !== "1") hint.hidden = false;
+  });
   root.addEventListener("pointermove", onMove, { passive: false });
   root.addEventListener("pointerup", onUp);
   root.addEventListener("pointercancel", onUp);
@@ -1350,7 +1413,9 @@ export function mount(root: HTMLElement): void {
   render();
   window.setInterval(paintClock, 1000);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") save();
+    const hidden = document.visibilityState === "hidden";
+    noteVisibility(hidden);
+    if (hidden) save();
     else {
       const changed = game.tick(Date.now());
       if (changed) save();
