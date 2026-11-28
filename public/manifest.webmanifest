@@ -1,13 +1,13 @@
 {
-  "name": "甜旅日記",
-  "short_name": "甜旅日記",
-  "description": "沐甜的快閃咖啡館。合成甜點、佈置城市、收集圖鑑，把攤子一路開到雲上。",
+  "name": "毛孩日記",
+  "short_name": "毛孩日記",
+  "description": "毛毛的寵物咖啡廳。合成貓狗用品、佈置城市、收集圖鑑，把店一路開到雲上。",
   "id": "/sweet-journey/",
   "start_url": "/sweet-journey/",
   "scope": "/sweet-journey/",
   "display": "standalone",
-  "background_color": "#d7f3ef",
-  "theme_color": "#1f8a96",
+  "background_color": "#ffe4f3",
+  "theme_color": "#ff8ab8",
   "lang": "zh-Hant",
   "icons": [
     {

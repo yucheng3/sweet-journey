@@ -1,8 +1,8 @@
-# 甜旅日記
+# 毛孩日記
 
-A mobile-first merge game about 沐甜, a barista-baker who opens pop-up cafés around the world. The interface is Traditional Chinese. Art, names, and story are original.
+A mobile-first merge game about 毛毛, who opens pet cafés around the world for cats and dogs. The interface is Traditional Chinese. Art, names, and story are original.
 
-Drag two matching ingredients together to bake the next tier. Generators spend stamina to produce tier-1 items, and identical generators can be merged to a higher level. Travelers at the top of the screen order specific sweets; delivering an order pays coins and experience. Coins unlock new cities. Stamina returns on its own, one point every two minutes, even while the tab is closed. Gems found on the journey can refill stamina. Nothing in the game costs real money.
+Drag two matching pet goods together to make the next tier. Generators spend stamina to produce tier-1 items, and identical generators can be merged to a higher level. Cat and dog customers at the top of the screen order specific supplies; delivering an order pays coins and experience. Coins unlock new cities. Stamina returns on its own, one point every two minutes, even while the tab is closed. Gems found on the journey can refill stamina. Nothing in the game costs real money.
 
 Progress is stored in `localStorage` on this device.
 

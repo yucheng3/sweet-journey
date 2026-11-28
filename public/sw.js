@@ -1,4 +1,4 @@
-const CACHE = "sweet-journey-v3";
+const CACHE = "sweet-journey-v4";
 const BASE = new URL("./", self.location);
 
 const SHELL = ["", "index.html", "manifest.webmanifest", "favicon.svg", "sw.js"].map((path) => new URL(path, BASE).href);

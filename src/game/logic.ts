@@ -769,7 +769,7 @@ export class Game {
     let message: string | undefined;
     if (!festival && this.state.ordersDone % 5 === 0) {
       this.state.gems += 1;
-      message = "有旅人留下一顆寶石";
+      message = "有毛孩留下一顆寶石";
     }
     if (!festival && rng() < 0.12) {
       const bonus = rng() < 0.5 ? createTool(this.state, "scissors", 1) : createItem(this.state, order.lines[0].chainId, 1);
@@ -791,7 +791,7 @@ export class Game {
     const piece = pieceAt(this.state, ref);
     if (!piece) return fail("empty", "那裡是空的");
     if (blocked(this.state, ref)) return fail("locked", "先把這格打開");
-    if (isLastGenerator(this.state, piece)) return fail("last-generator", "最後一台不能賣，不然這條甜點就做不出來了");
+    if (isLastGenerator(this.state, piece)) return fail("last-generator", "最後一台不能賣，不然這條用品就做不出來了");
     const value = sellValue(piece);
     setPiece(this.state, ref, null);
     this.state.coins += value;
@@ -841,7 +841,7 @@ export class Game {
   openTool(ref: Ref, now = Date.now()): Result {
     const piece = pieceAt(this.state, ref);
     if (!piece || piece.kind !== "tool") return fail("invalid", "這不是箱子");
-    if (piece.tool !== "energy" && piece.tool !== "gems") return fail("invalid", "把道具拖到甜點上使用");
+    if (piece.tool !== "energy" && piece.tool !== "gems") return fail("invalid", "把道具拖到用品上使用");
     setPiece(this.state, ref, null);
     if (piece.tool === "energy") {
       const gain = 20 * piece.tier;
@@ -862,7 +862,7 @@ export class Game {
     this.state.coins -= price;
     this.state.locked[index] = false;
     this.state.cellsOpened += 1;
-    return ok({ message: "多了一格可以擺甜點" });
+    return ok({ message: "多了一格可以擺用品" });
   }
 
   unlock(locationId: string, now = Date.now()): Result {
@@ -960,7 +960,7 @@ export class Game {
     const milestone = EVENT_INFO.milestones[index];
     if (!milestone) return fail("invalid", "沒有這個獎勵");
     if (this.state.event.claimed.includes(index)) return fail("invalid", "已經領過了");
-    if (this.state.event.petals < milestone.petals) return fail("not-ready", "花瓣還不夠");
+    if (this.state.event.petals < milestone.petals) return fail("not-ready", "爪印還不夠");
     this.state.event.claimed.push(index);
     this.state.coins += milestone.coins;
     this.state.gems += milestone.gems;
@@ -969,7 +969,7 @@ export class Game {
   }
 
   claimAlbum(chainId: ChainId): Result {
-    if (!isChainId(chainId)) return fail("invalid", "沒有這條甜點");
+    if (!isChainId(chainId)) return fail("invalid", "沒有這條用品");
     if (this.state.albumClaimed[chainId]) return fail("invalid", "這本圖鑑已經領過了");
     if (discoveredCount(this.state, chainId) < MAX_TIER) return fail("not-ready", "還沒集滿這一條");
     const reward = albumReward(chainId);

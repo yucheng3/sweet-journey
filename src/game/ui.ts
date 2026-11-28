@@ -231,9 +231,9 @@ function refFrom(el: HTMLElement): Ref | null {
 
 function tip(): { text: string; hot: boolean; skip: boolean } {
   if (game.state.guideDone) return { text: getLocation(game.state.locationId).tip, hot: false, skip: false };
-  if (game.state.merges === 0) return { text: "教學 1/4　把兩個咖啡豆拖到一起", hot: true, skip: true };
-  if (game.state.spawns === 0) return { text: "教學 2/4　點最下方的磨豆機", hot: true, skip: true };
-  if (game.state.ordersDone === 0) return { text: "教學 3/4　點綠色點單，交給旅人", hot: true, skip: true };
+  if (game.state.merges === 0) return { text: "教學 1/4　把兩個貓罐頭拖到一起", hot: true, skip: true };
+  if (game.state.spawns === 0) return { text: "教學 2/4　點最下方的罐頭機", hot: true, skip: true };
+  if (game.state.ordersDone === 0) return { text: "教學 3/4　點綠色點單，交給毛孩", hot: true, skip: true };
   if (!game.state.sawMap) return { text: "教學 4/4　打開地圖，看看下一座城市", hot: true, skip: true };
   return { text: getLocation(game.state.locationId).tip, hot: false, skip: false };
 }
@@ -287,12 +287,12 @@ function renderEvents(): void {
   artEl.innerHTML = `
     <button type="button" class="ev petal" data-act="open-journey">
       ${fairReady ? `<em class="badge-n">!</em>` : ""}
-      <b>花瓣祭</b>
+      <b>毛孩嘉年華</b>
       <i class="meter"><b style="width:${Math.min(100, (game.state.event.petals / 140) * 100)}%"></b></i>
       <small data-cd="event">${remainLabel(eventLeft)}</small>
     </button>
     <button type="button" class="ev daily" data-act="open-journey">
-      <b>每日甜點 ${tasksDone}/3</b>
+      <b>每日陪伴 ${tasksDone}/3</b>
       <i class="meter"><b style="width:${(tasksDone / 3) * 100}%"></b></i>
       <small data-cd="daily">${remainLabel(dayLeft)}</small>
     </button>
@@ -303,7 +303,7 @@ function renderEvents(): void {
       <small data-cd="streak">${remainLabel(dayLeft)}</small>
     </button>
     <button type="button" class="ev boost" data-act="open-journey">
-      <b>甜度 150%</b>
+      <b>撒嬌 150%</b>
       <i class="meter"><b style="width:70%"></b></i>
       <small data-cd="boost">${remainLabel(boostLeft)}</small>
     </button>`;
@@ -319,7 +319,7 @@ function renderOrders(): void {
       const names = order.lines.map((line) => getChain(line.chainId).items[line.tier - 1]).join("、");
       return `<div class="order ${ready ? "is-ready" : ""}" data-act="deliver" data-id="${esc(order.id)}" role="button" tabindex="0" aria-label="${esc(`${customer.name}想要${names}，獎勵${order.coins}金幣`)}">
         <div class="who">
-          <div class="face">${faceIcon(customer.look, customer.skin, customer.hair)}</div>
+          <div class="face">${faceIcon(customer.species, customer.skin, customer.hair, customer.look)}</div>
           <div>
             <strong>${esc(customer.name)}</strong>
             <p class="line">${esc(customer.line)}</p>
@@ -401,7 +401,7 @@ function infoCopy(): { title: string; detail: string } {
   if (piece) {
     const rank = piece.kind === "generator" ? piece.level : piece.tier;
     const verb =
-      piece.kind === "generator" ? "點擊收集原料，花費 1 點體力。合成後生產器會升級。" : piece.kind === "item" ? "點擊查看。合成後提升至下一等級。" : pieceDetail(piece);
+      piece.kind === "generator" ? "點擊收集用品，花費 1 點體力。合成後生產器會升級。" : piece.kind === "item" ? "點擊查看。合成後提升至下一等級。" : pieceDetail(piece);
     return { title: `${pieceTitle(piece)}（等級.${rank}）`, detail: verb };
   }
   const hint = tip();
@@ -471,15 +471,15 @@ function modalHTML(modal: Modal): string {
   if (modal.type === "intro") {
     return `<div class="backdrop is-center" data-act="noop"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" data-act="noop">
       <div class="hero-wrap">${heroIcon()}</div>
-      <h2 id="dlg-title">甜旅日記</h2>
-      <p class="lead">我是沐甜。行李箱裡有一台磨豆機、一籃草莓，還有想到處開咖啡館的念頭。</p>
-      <p class="lead">每一座城市，都會有人在等一杯剛好的甜。</p>
+      <h2 id="dlg-title">毛孩日記</h2>
+      <p class="lead">我是毛毛。行李箱裡有一台罐頭機、一袋飼料，還有想到處開寵物咖啡廳的念頭。</p>
+      <p class="lead">每一座城市，都有貓貓狗狗在等一口剛好的好吃。</p>
       <ol class="steps">
         <li>點生產器，花 1 點體力。</li>
         <li>把兩個相同的東西拖到一起。</li>
         <li>綠框點單點一下就送出。</li>
       </ol>
-      <button type="button" class="primary" data-act="intro-start">開始擺攤</button>
+      <button type="button" class="primary" data-act="intro-start">開始看店</button>
     </div></div>`;
   }
   if (modal.type === "energy") {
@@ -493,7 +493,7 @@ function modalHTML(modal: Modal): string {
       <p>完全恢復約 <span data-bind="full">${text.full}</span>。每 2 分鐘恢復 1 點，離開頁面也會繼續算。</p>
       ${
         full
-          ? `<p class="lead">體力是滿的，去款待旅人吧。</p>`
+          ? `<p class="lead">體力是滿的，去陪毛孩玩吧。</p>`
           : `<div class="stack">
               <button type="button" class="primary ${game.state.gems < FULL_REFILL_COST ? "is-disabled" : ""}" data-act="refill-full">用 ${FULL_REFILL_COST} 寶石補滿</button>
               <button type="button" class="act ${game.state.gems < PART_REFILL_COST ? "is-disabled" : ""}" data-act="refill-part">用 ${PART_REFILL_COST} 寶石恢復 ${PART_REFILL_AMOUNT}</button>
@@ -507,7 +507,7 @@ function modalHTML(modal: Modal): string {
   if (modal.type === "journey") return sheetDialog("旅程", journeyHTML(), true);
   if (modal.type === "sound") return sheetDialog("聲音", soundHTML());
   if (modal.type === "cell") return cellHTML(modal.index);
-  if (modal.type === "codex") return sheetDialog("甜點圖鑑", codexHTML(), true);
+  if (modal.type === "codex") return sheetDialog("毛孩圖鑑", codexHTML(), true);
   if (modal.type === "help") return sheetDialog("怎麼玩", helpHTML(), true);
   if (modal.type === "chain") return sheetDialog(getChain(modal.chainId).name, chainHTML(modal), true);
   if (modal.type === "story") {
@@ -517,7 +517,7 @@ function modalHTML(modal: Modal): string {
       <h2 id="dlg-title">${esc(loc.name)}</h2>
       <p class="lead">${esc(loc.story)}</p>
       <p>禮物放在氣泡裡，點一下就能放到棋盤。</p>
-      <button type="button" class="primary" data-act="close">開始擺攤</button>
+      <button type="button" class="primary" data-act="close">開始看店</button>
     </div></div>`;
   }
   if (modal.type === "level") {
@@ -525,13 +525,13 @@ function modalHTML(modal: Modal): string {
       <div class="hero-wrap">${heroIcon()}</div>
       <p class="lead">升級了</p>
       <h2 id="dlg-title">Lv.${modal.level}</h2>
-      <p class="lead">旅人又多認識你一點。寶石 +3，氣泡裡有一份小禮物。</p>
+      <p class="lead">毛孩又多認識你一點。寶石 +3，氣泡裡有一份小禮物。</p>
       <button type="button" class="primary" data-act="close">太好了</button>
     </div></div>`;
   }
   return `<div class="backdrop" data-act="close"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" data-act="noop">
     <h2 id="dlg-title">重新開始？</h2>
-    <p class="lead">這台裝置上的甜旅日記會全部清掉，沒辦法復原。</p>
+    <p class="lead">這台裝置上的毛孩日記會全部清掉，沒辦法復原。</p>
     <div class="stack">
       <button type="button" class="primary" data-act="reset-yes">確定清除</button>
       <button type="button" class="act" data-act="close">再想想</button>
@@ -553,7 +553,7 @@ function mapHTML(): string {
     const unlocked = state.unlocked.includes(loc.id);
     const here = state.locationId === loc.id;
     let action = "";
-    if (here) action = `<strong>擺攤中</strong>`;
+    if (here) action = `<strong>看店中</strong>`;
     else if (unlocked) action = `<button type="button" class="act" data-act="travel" data-id="${loc.id}">前往</button>`;
     else action = `<button type="button" class="primary" data-act="unlock" data-id="${loc.id}" style="min-height:36px">用 ${loc.cost} 金幣解鎖</button>`;
     return `<article class="loc-card ${here ? "is-here" : ""} ${unlocked ? "" : "is-locked"}">
@@ -578,8 +578,8 @@ function mapHTML(): string {
   return `<div class="wallet"><span class="pill">${iconCoin()}<b>${state.coins}</b></span><span class="pill">${iconStar()}<b>${state.stars}</b></span><span class="pill">${iconGem()}<b>${state.gems}</b></span></div>
     <p>已解鎖 ${state.unlocked.length} / ${LOCATIONS.length} 座城市</p>
     ${cards}
-    <h3>器材行</h3>
-    <p>再買一台相同的生產器，就能拖在一起升級。等級愈高，愈容易拿到好原料。</p>
+    <h3>用品店</h3>
+    <p>再買一台相同的生產器，就能拖在一起升級。等級愈高，愈容易拿到好東西。</p>
     ${shop}`;
 }
 
@@ -622,15 +622,15 @@ function chainHTML(modal: Extract<Modal, { type: "chain" }>): string {
 }
 
 function helpHTML(): string {
-  return `<p class="lead">沐甜帶著甜點環遊世界。請幫這座快閃咖啡館完成旅人的點單。</p>
+  return `<p class="lead">毛毛帶著罐頭機環遊世界。請幫這間寵物咖啡廳完成貓貓狗狗的點單。</p>
     <ol class="steps">
-      <li>點最下方的生產器，花 1 點體力拿出原料。棋盤滿了就不會扣體力。</li>
+      <li>點最下方的生產器，花 1 點體力拿出用品。棋盤滿了就不會扣體力。</li>
       <li>按住一個物品，拖到另一個相同的物品上，就會變成下一階。生產器也可以這樣升級。</li>
       <li>上方點單亮綠框時，點一下就能交付，獲得金幣和經驗。</li>
-      <li>金幣可以在地圖解鎖新的城市。兩座以上的城市，訂單口味會不一樣。</li>
+      <li>金幣可以在地圖解鎖新的城市。兩座以上的城市，點單會不一樣。</li>
       <li>體力上限 100，每 2 分鐘恢復 1 點。不夠時可以用寶石補充，沒有真實付款。</li>
-      <li>長按生產器可以看說明。剪刀能拆開甜點，萬用糖霜能幫忙合成。</li>
-      <li>上方兩排格子要用金幣打開。佈置會改變城市風景。每日任務、連登和花瓣祭都在「旅程」。</li>
+      <li>長按生產器可以看說明。拆罐剪能拆開用品，萬用肉泥能幫忙合成。</li>
+      <li>上方兩排格子要用金幣打開。佈置會改變城市風景。每日陪伴、連登和毛孩嘉年華都在「旅程」。</li>
     </ol>
     <div class="stats">
       <div class="stat"><b>${game.state.merges}</b><span>次合成</span></div>
@@ -683,14 +683,14 @@ function journeyHTML(): string {
     .map((order) => {
       const ready = lineFlags(state, order).every(Boolean);
       const name = getChain(order.lines[0].chainId).items[order.lines[0].tier - 1];
-      return `<button type="button" class="order ${ready ? "is-ready" : ""}" data-act="deliver-event" data-id="${esc(order.id)}"><strong>${esc(name)}</strong><span class="coinb">花瓣 +${order.petals ?? 0}</span></button>`;
+      return `<button type="button" class="order ${ready ? "is-ready" : ""}" data-act="deliver-event" data-id="${esc(order.id)}"><strong>${esc(name)}</strong><span class="coinb">爪印 +${order.petals ?? 0}</span></button>`;
     })
     .join("");
   return `<h3>連登 ${state.streak.count} 天</h3><div class="streak">${streak}</div>
     <button type="button" class="primary" data-act="claim-streak">${state.streak.claimed ? "今天領過了" : "領取今天的連登"}</button>
     <h3>每日任務</h3>${tasks}
     <h3>${esc(EVENT_INFO.name)}</h3>
-    <p>${active ? esc(EVENT_INFO.blurb) : "這次祭典結束了，下一趟旅行還會再遇到。"}　花瓣 ${state.event.petals}</p>
+    <p>${active ? esc(EVENT_INFO.blurb) : "這次嘉年華結束了，下一趟旅行還會再遇到。"}　爪印 ${state.event.petals}</p>
     <div class="event-orders">${eventOrders}</div>
     <div class="stack">${milestones}</div>
     <button type="button" class="texty" data-act="open-help">怎麼玩</button>`;
@@ -719,7 +719,7 @@ function render(): void {
     sheetPiece();
     app.dataset.loc = game.state.locationId;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME[game.state.locationId] ?? "#1f8a96");
-    document.title = `甜旅日記 · ${getLocation(game.state.locationId).name}`;
+    document.title = `毛孩日記 · ${getLocation(game.state.locationId).name}`;
     renderTop();
     renderEvents();
     renderOrders();
@@ -886,7 +886,7 @@ function buzz(ms: number): void {
 
 let cheerFace = "";
 let mascotTimer = 0;
-const MASCOT_LINES = ["布蕾在這裡！", "再合成一個嘛", "今天想喝可可", "喵，甜甜的"];
+const MASCOT_LINES = ["奶芙和豆豆在這裡！", "再合成一個嘛", "汪，好香", "喵～"];
 let mascotLine = 0;
 
 function pokeMascot(mood: MascotMood, line: string): void {
@@ -917,7 +917,7 @@ function showMuteHint(show: boolean): void {
 function cheer(coins?: number): void {
   const node = document.createElement("div");
   node.className = "cheer";
-  node.innerHTML = `${cheerFace ? `<span class="cheer-face">${cheerFace}</span>` : ""}<b>謝謝！</b>${coins ? `<small>+${coins} 金幣</small>` : "<small>旅人好開心</small>"}`;
+  node.innerHTML = `${cheerFace ? `<span class="cheer-face">${cheerFace}</span>` : ""}<b>謝謝！</b>${coins ? `<small>+${coins} 金幣</small>` : "<small>毛孩好開心</small>"}`;
   fxEl.appendChild(node);
   window.setTimeout(() => node.remove(), 1100);
   buzz(18);
@@ -960,7 +960,7 @@ function applyResult(result: Result, origin?: DOMRect | null, closeOnSuccess = f
     playCheer(game.state.sound);
     burstAt(window.innerWidth / 2, window.innerHeight * 0.38, "#ff8ac4");
     if (!result.levelUps.length) cheer(result.float?.coins);
-    pokeMascot("cheer", "旅人笑了～");
+    pokeMascot("cheer", "毛孩笑了～");
   }
   if (fx?.kind === "chest") {
     const gems = (result.message ?? "").includes("寶石");
@@ -1067,7 +1067,7 @@ function doAct(el: HTMLElement, origin?: DOMRect): void {
     return;
   }
   if (act === "last-gen") {
-    toast("最後一台不能賣，不然這條甜點就做不出來了");
+    toast("最後一台不能賣，不然這條用品就做不出來了");
     return;
   }
   if (act === "open-chain") {
@@ -1150,7 +1150,7 @@ function doAct(el: HTMLElement, origin?: DOMRect): void {
     const order = game.state.orders.find((item) => item.id === el.dataset.id);
     if (order) {
       const customer = findCustomer(order.customerId);
-      cheerFace = faceIcon(customer.look, customer.skin, customer.hair);
+      cheerFace = faceIcon(customer.species, customer.skin, customer.hair, customer.look);
     }
     applyResult(game.deliver(el.dataset.id, Date.now()), origin);
     return;
@@ -1369,7 +1369,7 @@ export function mount(root: HTMLElement): void {
   else if (game.state.pendingStory) uiModal = { type: "story", id: game.state.pendingStory };
   root.innerHTML = `
     <div class="shell">
-      <h1 class="sr-only">甜旅日記</h1>
+      <h1 class="sr-only">毛孩日記</h1>
       <header id="top" class="top"></header>
       <div id="stage-art" class="events"></div>
       <section class="stage">
@@ -1378,8 +1378,8 @@ export function mount(root: HTMLElement): void {
       <button type="button" id="mute-hint" class="mute-hint" data-act="dismiss-hint" hidden>聽不到聲音？請關閉靜音模式</button>
       <div class="board-wrap">
         <div id="board" class="board"></div>
-        <button type="button" id="mascot" class="mascot" data-act="mascot" aria-label="布蕾，布丁貓">
-          <span id="mascot-say" class="mascot-bubble" hidden>布蕾在這裡！</span>
+        <button type="button" id="mascot" class="mascot" data-act="mascot" aria-label="奶芙和豆豆">
+          <span id="mascot-say" class="mascot-bubble" hidden>奶芙和豆豆在這裡！</span>
           <span id="mascot-body" class="mascot-body">${mascotIcon("idle")}</span>
         </button>
       </div>

@@ -1,6 +1,6 @@
 import { getLocation, LOCATIONS } from "./content";
 import type { ChainId, ToolId } from "./types";
-import type { Look } from "./content";
+import type { Look, Species } from "./content";
 
 function svg(body: string, viewBox = "0 0 64 64", extra = ""): string {
   return `<svg viewBox="${viewBox}" ${extra} aria-hidden="true">${body}</svg>`;
@@ -33,165 +33,212 @@ function glossy(body: string, defs = "", at?: [number, number, number] | false):
   return `<defs>${defs}</defs><ellipse cx="32" cy="56" rx="16" ry="3.6" fill="#e89ab8" opacity="0.28"/>${body}${mark}`;
 }
 
-function cup(liquid: string, deep: string, foam: string, tier: number, extra = ""): string {
-  const g = gid(liquid, deep);
-  const gold = tier >= 10 ? `<path d="M17 22 h26" stroke="#f2c14e" stroke-width="2.4" stroke-linecap="round"/>` : "";
-  const star = tier >= 11 ? `<path d="M46 12 l1.2 3 h3 l-2.4 1.8.9 3-2.7-1.8-2.7 1.8.9-3-2.4-1.8h3z" fill="#ffe56a"/>` : "";
-  return glossy(
-    `<path d="M16 22 h26 l-3 26 a9 9 0 0 1-8.6 7 h-2.8 a9 9 0 0 1-8.6-7 z" fill="#fffdf8" stroke="#6b4636" stroke-width="2.3"/>
-    <path d="M19 32 h20 l-2 14 a6 6 0 0 1-6 5 h-4 a6 6 0 0 1-6-5 z" fill="url(#${g.id})"/>
-    <path d="M18 26 c5 4 9 1 13-1 c4 3 9 5 13 1 v5 c-4 4-9 1-13-1 c-4 2-8 5-13 1 z" fill="${foam}" stroke="#fff" stroke-width="1"/>
-    <path d="M42 29 h6 a6 6 0 0 1 0 12 h-5" fill="none" stroke="#6b4636" stroke-width="2.6" stroke-linecap="round"/>
-    <ellipse cx="26" cy="30" rx="4" ry="2.2" fill="#fff" opacity=".7"/>
-    ${gold}${star}${extra}`,
-    g.def,
-  );
+function paw(x: number, y: number, color = "#fff"): string {
+  return `<g><ellipse cx="${x}" cy="${y + 2.4}" rx="3.6" ry="2.8" fill="${color}"/>
+    <circle cx="${x - 3.5}" cy="${y - 2}" r="1.45" fill="${color}"/>
+    <circle cx="${x - 0.2}" cy="${y - 3.5}" r="1.55" fill="${color}"/>
+    <circle cx="${x + 3.3}" cy="${y - 2}" r="1.4" fill="${color}"/></g>`;
 }
 
-function cake(color: string, deep: string, cream: string, tier: number): string {
-  const g = gid(cream, color);
-  const layers = Math.min(5, 2 + Math.floor(tier / 3));
-  let y = 50;
-  let body = "";
-  for (let i = 0; i < layers; i++) {
-    const width = 34 - i * 3;
-    y -= 9;
-    body += `<rect x="${32 - width / 2}" y="${y}" width="${width}" height="10" rx="5" fill="${i % 2 ? cream : `url(#${g.id})`}" stroke="#7a4a3a" stroke-width="1.8"/>`;
+function ribbon(tier: number): string {
+  if (tier < 10) return "";
+  return `<path d="M22 11 l9 7 -9 2 z M42 11 l-9 7 9 2 z" fill="#ff7aa8"/><circle cx="32" cy="17" r="2.5" fill="#ffe56a"/>`;
+}
+
+function cans(fill: string, deep: string, tier: number, fishy: boolean): string {
+  const grad = gid(fill, deep);
+  const count = tier >= 9 ? 3 : tier >= 5 ? 2 : 1;
+  let body = ribbon(tier);
+  for (let i = 0; i < count; i++) {
+    const wide = count === 1;
+    const w = wide ? 30 : 16;
+    const x = wide ? 17 : 11 + i * 15;
+    const y = 20 + (count - 1 - i) * 2;
+    body += `<rect x="${x}" y="${y}" width="${w}" height="30" rx="8" fill="url(#${grad.id})" stroke="#7a4a3a" stroke-width="2.1"/>
+      <rect x="${x}" y="${y + 9}" width="${w}" height="7" fill="#fffdf8"/>
+      <ellipse cx="${x + w * 0.32}" cy="${y + 5}" rx="4" ry="1.8" fill="#fff" opacity=".75"/>`;
+    const mx = x + w / 2;
+    const my = y + 22;
+    body += fishy
+      ? `<ellipse cx="${mx}" cy="${my}" rx="${wide ? 6 : 4}" ry="2.5" fill="#fff"/><path d="M${mx + 4} ${my} l4 -2.5 v5 z" fill="#fff"/>`
+      : paw(mx, my - 2, "#fff7ea");
   }
-  if (tier >= 4) body += `<ellipse cx="32" cy="${y + 2}" rx="6" ry="2.4" fill="#fff" opacity=".65"/>`;
-  if (tier >= 7) body += `<circle cx="24" cy="${y + 10}" r="2.2" fill="#ff5d7a"/><circle cx="40" cy="${y + 8}" r="2" fill="#ffe56a"/>`;
-  if (tier >= 11) body += `<path d="M32 ${y - 10} l1.4 3.4 h3.6 l-2.9 2.1 1.1 3.4L32 ${y - 1.2} l-2.9 2.1 1.1-3.4-2.9-2.1h3.6z" fill="#ffe56a"/>`;
-  return glossy(body, g.def + `<linearGradient id="${g.id}d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}"/><stop offset="1" stop-color="${deep}"/></linearGradient>`);
+  return svg(glossy(body, grad.def, [32, 40, 0.58]));
 }
 
-function fruit(color: string, deep: string, leaf: string, tier: number): string {
+function kibble(tier: number): string {
+  const grad = gid("#ff8aa8", "#e24b6a");
   if (tier <= 2) {
-    const g = gid(color, deep);
-    return glossy(
-      `<ellipse cx="32" cy="37" rx="18" ry="18" fill="url(#${g.id})" stroke="#7a4a3a" stroke-width="2.4"/>
-      <path d="M24 24 c7-12 16-8 16 2 c-6 2-12 1-16-2z" fill="${leaf}" stroke="#2f6b3a" stroke-width="1.4"/>
-      <ellipse cx="26" cy="34" rx="4" ry="6" fill="#fff" opacity=".45"/>`,
-      g.def,
-    );
+    return svg(glossy(
+      `<circle cx="24" cy="36" r="6" fill="url(#${grad.id})" stroke="#a8324c" stroke-width="1.8"/>
+       <circle cx="38" cy="34" r="7" fill="url(#${grad.id})" stroke="#a8324c" stroke-width="1.8"/>
+       <circle cx="32" cy="46" r="5" fill="#ffd0dc" stroke="#a8324c" stroke-width="1.6"/>`,
+      grad.def,
+      [32, 38, 0.55],
+    ));
   }
-  if (tier <= 5) {
-    return glossy(
-      `<path d="M14 38 h36 l-5 14 h-26 z" fill="#f6d7a2" stroke="#6b4636" stroke-width="2"/>
-      <ellipse cx="32" cy="36" rx="15" ry="6" fill="#fff8ee" stroke="#6b4636" stroke-width="1.6"/>
-      <ellipse cx="32" cy="31" rx="8" ry="6" fill="${color}" stroke="#6b4636" stroke-width="1.5"/>
-      <ellipse cx="29" cy="29" rx="2" ry="1.2" fill="#fff" opacity=".7"/>`,
-    );
-  }
-  return cake(color, deep, "#fff6ea", tier);
+  const bowl = tier >= 7;
+  const body = bowl
+    ? `<path d="M14 34 h36 l-4 16 h-28 z" fill="#fff6ee" stroke="#7a4a3a" stroke-width="2.2"/>
+       <ellipse cx="32" cy="34" rx="18" ry="6" fill="#ffe4d4" stroke="#7a4a3a" stroke-width="2"/>
+       <circle cx="24" cy="32" r="4" fill="url(#${grad.id})"/><circle cx="34" cy="30" r="4.5" fill="url(#${grad.id})"/><circle cx="40" cy="34" r="3.4" fill="#ffd0dc"/>
+       ${ribbon(tier)}`
+    : `<path d="M18 24 h28 l4 8 v16 a8 8 0 0 1-8 8 h-20 a8 8 0 0 1-8-8 V32 z" fill="url(#${grad.id})" stroke="#a8324c" stroke-width="2.2"/>
+       <rect x="22" y="30" width="20" height="10" rx="3" fill="#fff"/>
+       ${paw(32, 33, "#e24b6a")}${ribbon(tier)}`;
+  return svg(glossy(body, grad.def, [32, bowl ? 44 : 46, 0.55]));
 }
 
-function cold(color: string, deep: string, tier: number): string {
-  const g = gid("#ffffff", color);
-  if (tier <= 2) {
-    const ice = gid(color, deep);
-    return glossy(
-      `<path d="M20 22 h18 l-4 24 h-10 z" fill="url(#${ice.id})" stroke="#2a6f8a" stroke-width="2.2"/>
-      <path d="M18 20 h12 l-2 7 h-12 z" fill="#fff" stroke="#2a6f8a" stroke-width="1.6" opacity=".9"/>
-      <path d="M24 28 l6 4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`,
-      ice.def,
-    );
+function milk(tier: number): string {
+  const grad = gid("#fff", "#d7f6c8");
+  const count = tier >= 8 ? 3 : tier >= 4 ? 2 : 1;
+  let body = ribbon(tier);
+  for (let i = 0; i < count; i++) {
+    const x = count === 1 ? 24 : 12 + i * 14;
+    body += `<rect x="${x}" y="18" width="14" height="8" rx="3" fill="#7ecb6a" stroke="#3d8f45" stroke-width="1.4"/>
+      <path d="M${x + 1} 26 h12 v16 a6 6 0 0 1-6 6 h0 a6 6 0 0 1-6-6 z" fill="url(#${grad.id})" stroke="#7a4a3a" stroke-width="1.8"/>
+      <rect x="${x + 3}" y="32" width="8" height="6" rx="2" fill="#fff"/>`;
   }
-  return glossy(
-    `<path d="M18 16 h24 v32 a12 12 0 0 1-24 0 z" fill="url(#${g.id})" stroke="#2a6f8a" stroke-width="2.2"/>
-    <path d="M22 34 h16 v10 h-16 z" fill="${deep}" opacity=".55"/>
-    <circle cx="28" cy="24" r="4" fill="#fff" opacity=".75"/>
-    ${tier >= 8 ? `<circle cx="40" cy="20" r="3" fill="#ffe56a"/>` : ""}`,
-    g.def,
-  );
+  return svg(glossy(body, grad.def, [32, 42, 0.55]));
 }
 
-function jar(color: string, deep: string, tier: number): string {
-  const g = gid(color, deep);
-  return glossy(
-    `<rect x="20" y="22" width="24" height="28" rx="7" fill="#fffdf8" stroke="#6b4636" stroke-width="2.2"/>
-    <path d="M23 34 h18 v12 a5 5 0 0 1-5 5 h-8 a5 5 0 0 1-5-5 z" fill="url(#${g.id})"/>
-    <rect x="26" y="14" width="12" height="10" rx="3" fill="${tier >= 8 ? "#f2c14e" : "#f6e7d0"}" stroke="#6b4636" stroke-width="1.6"/>
-    <ellipse cx="28" cy="30" rx="3" ry="1.5" fill="#fff" opacity=".65"/>
-    ${tier >= 10 ? `<circle cx="46" cy="16" r="3" fill="#ffe56a"/>` : ""}`,
-    g.def,
-  );
+function tubes(tier: number): string {
+  const grad = gid("#ffb08a", "#f08a6a");
+  const count = tier >= 8 ? 3 : tier >= 4 ? 2 : 1;
+  let body = ribbon(tier);
+  for (let i = 0; i < count; i++) {
+    const x = 16 + i * (count === 1 ? 0 : 12) + (count === 1 ? 8 : 0);
+    body += `<rect x="${x}" y="16" width="16" height="28" rx="8" fill="url(#${grad.id})" stroke="#c45a3a" stroke-width="2"/>
+      <rect x="${x + 4}" y="12" width="8" height="8" rx="2" fill="#fff6ea" stroke="#c45a3a" stroke-width="1.4"/>
+      <circle cx="${x + 8}" cy="30" r="3" fill="#fff"/>`;
+  }
+  return svg(glossy(body, grad.def, [32, 40, 0.55]));
 }
 
-const LOOK: Record<ChainId, { a: string; deep: string; b: string; family: "cup" | "cake" | "fruit" | "cold" | "jar"; leaf?: string }> = {
-  coffee: { a: "#f0a56a", deep: "#c46a32", b: "#fff6ee", family: "cup" },
-  berry: { a: "#ff4f86", deep: "#e21858", b: "#fff", family: "fruit", leaf: "#5ee07a" },
-  bake: { a: "#ffc43a", deep: "#ff8a1e", b: "#fff8ee", family: "cake" },
-  tea: { a: "#9eec6a", deep: "#3cb85a", b: "#f4ffe8", family: "cup" },
-  ice: { a: "#c8f4ff", deep: "#3ec4ea", b: "#fff", family: "cold" },
-  cocoa: { a: "#d4895c", deep: "#8a4030", b: "#ffd8c0", family: "cake" },
-  citrus: { a: "#ffe14a", deep: "#ffb703", b: "#fff8c8", family: "fruit", leaf: "#7eef62" },
-  nut: { a: "#ffb46a", deep: "#e07a32", b: "#fff3e4", family: "jar" },
-  bloom: { a: "#ff7ec8", deep: "#f04498", b: "#ffe8f4", family: "fruit", leaf: "#6ee08a" },
-  cream: { a: "#ffe08a", deep: "#ffc14a", b: "#fffaf0", family: "cake" },
-  honey: { a: "#ffd15a", deep: "#ffb020", b: "#fff6d2", family: "jar" },
-};
+function bones(tier: number): string {
+  const count = tier >= 8 ? 3 : tier >= 4 ? 2 : 1;
+  let body = ribbon(tier);
+  for (let i = 0; i < count; i++) {
+    const x = 22 + i * 10;
+    const y = 36 - i * 6;
+    body += `<g transform="translate(${x} ${y}) rotate(${-20 + i * 18})">
+      <rect x="-9" y="-3" width="18" height="6" rx="3" fill="#fff6ea" stroke="#c4844a" stroke-width="1.6"/>
+      <circle cx="-9" cy="-3" r="3.3" fill="#fff6ea" stroke="#c4844a" stroke-width="1.4"/>
+      <circle cx="-9" cy="3" r="3.3" fill="#fff6ea" stroke="#c4844a" stroke-width="1.4"/>
+      <circle cx="9" cy="-3" r="3.3" fill="#fff6ea" stroke="#c4844a" stroke-width="1.4"/>
+      <circle cx="9" cy="3" r="3.3" fill="#fff6ea" stroke="#c4844a" stroke-width="1.4"/>
+    </g>`;
+  }
+  return svg(glossy(body, "", [32, 42, 0.55]));
+}
+
+function driedFish(tier: number): string {
+  const count = tier >= 8 ? 4 : tier >= 4 ? 2 : 1;
+  let body = ribbon(tier);
+  if (tier >= 6) body += `<ellipse cx="32" cy="44" rx="16" ry="6" fill="#fff6ea" stroke="#7a4a3a" stroke-width="1.8"/>`;
+  for (let i = 0; i < count; i++) {
+    const x = 20 + (i % 3) * 10;
+    const y = 30 + Math.floor(i / 3) * 8;
+    body += `<g transform="rotate(${-18 + i * 12} ${x} ${y})"><ellipse cx="${x}" cy="${y}" rx="8" ry="3.2" fill="#f0a202" stroke="#c47a12" stroke-width="1.5"/>
+      <path d="M${x + 6} ${y} l6 -3.2 v6.4 z" fill="#ffd56a" stroke="#c47a12" stroke-width="1.2"/>
+      <circle cx="${x - 3}" cy="${y - 0.6}" r="0.7" fill="#5a3a18"/></g>`;
+  }
+  return svg(glossy(body, "", [32, 40, 0.5]));
+}
+
+function jerky(tier: number): string {
+  const grad = gid("#ffb06a", "#e07a32");
+  const count = tier >= 8 ? 4 : tier >= 4 ? 3 : tier >= 2 ? 2 : 1;
+  let body = ribbon(tier);
+  if (tier >= 5) body += `<path d="M16 22 h32 l3 8 v18 a8 8 0 0 1-8 8 h-22 a8 8 0 0 1-8-8 v-18 z" fill="#fff3e4" stroke="#c4844a" stroke-width="2"/>`;
+  for (let i = 0; i < count; i++) {
+    body += `<rect x="${20 + (i % 2) * 12}" y="${28 + Math.floor(i / 2) * 8}" width="14" height="5" rx="2.5" fill="url(#${grad.id})" stroke="#a85a28" stroke-width="1.3" transform="rotate(${i % 2 ? 8 : -8} ${27 + i * 4} ${30 + i * 4})"/>`;
+  }
+  return svg(glossy(body, grad.def, [32, 44, 0.5]));
+}
+
+function toys(tier: number): string {
+  const ball = `<circle cx="26" cy="40" r="10" fill="#ff7ec8" stroke="#d43b86" stroke-width="2"/><path d="M18 38 h16 M26 30 v16" stroke="#fff" stroke-width="1.6"/>`;
+  const yarn = `<circle cx="40" cy="42" r="11" fill="#c9b6ff" stroke="#7a62d6" stroke-width="2"/><path d="M32 40 q8 4 12 -2 M34 46 q10 -2 12 4" stroke="#fff" stroke-width="1.4" fill="none"/>`;
+  const wand = `<path d="M18 50 l22 -28" stroke="#e0a050" stroke-width="3" stroke-linecap="round"/><circle cx="42" cy="20" r="6" fill="#ffe56a" stroke="#e09a12" stroke-width="1.6"/><path d="M42 12 l1 4 h4 l-3 2 1 4 -3-2 -3 2 1-4 -3-2 h4 z" fill="#ff8ab8"/>`;
+  let body = ribbon(tier);
+  if (tier <= 3) body += ball;
+  else if (tier <= 6) body += ball + yarn;
+  else body += wand + (tier >= 8 ? yarn : "");
+  return svg(glossy(body, "", [32, 44, 0.5]));
+}
+
+function outfit(tier: number): string {
+  const bell = `<circle cx="32" cy="28" r="5" fill="#ffe56a" stroke="#e09a12" stroke-width="1.6"/><rect x="30" y="32" width="4" height="4" rx="1" fill="#e09a12"/>`;
+  const collar = `<path d="M16 36 h32 a8 8 0 0 1-8 10 h-16 a8 8 0 0 1-8-10 z" fill="#ff8ab8" stroke="#d43b86" stroke-width="2"/>${bell}`;
+  const shirt = `<path d="M18 28 l8 -6 h12 l8 6 v18 a8 8 0 0 1-8 8 h-12 a8 8 0 0 1-8-8 z" fill="#7ecbff" stroke="#2a6f8a" stroke-width="2"/>
+    <circle cx="32" cy="40" r="3" fill="#fff"/>`;
+  const body = tier <= 2 ? bell : tier <= 6 ? collar : shirt + ribbon(tier);
+  return svg(glossy(body + (tier > 6 ? "" : ribbon(tier)), "", [32, 46, 0.55]));
+}
+
+function nest(tier: number): string {
+  const pad = `<ellipse cx="32" cy="42" rx="18" ry="10" fill="#ffd98a" stroke="#e09a12" stroke-width="2"/>
+    <ellipse cx="32" cy="40" rx="12" ry="6" fill="#fff6ea"/>`;
+  const scratch = `<rect x="18" y="22" width="28" height="22" rx="4" fill="#f6d7a2" stroke="#c4844a" stroke-width="2"/>
+    <path d="M24 26 v14 M32 26 v14 M40 26 v14" stroke="#e0b070" stroke-width="2"/>`;
+  const house = `<path d="M16 40 h32 v14 a6 6 0 0 1-6 6 h-20 a6 6 0 0 1-6-6 z" fill="#fff6ea" stroke="#7a4a3a" stroke-width="2"/>
+    <path d="M14 40 l18 -16 l18 16 z" fill="#ffb06a" stroke="#c47a32" stroke-width="2"/>
+    <ellipse cx="32" cy="48" rx="6" ry="5" fill="#ffd0a8"/>`;
+  const body = tier <= 3 ? pad : tier <= 7 ? scratch + pad : house;
+  return svg(glossy(body + ribbon(tier), "", [32, 48, 0.5]));
+}
 
 export function itemIcon(chain: ChainId, tier: number): string {
-  const look = LOOK[chain];
   const step = Math.min(12, Math.max(1, tier));
-  if (chain === "coffee" && step === 1) {
-    const bean = gid("#a86b45", "#4a2818");
-    return svg(glossy(
-      `<ellipse cx="26" cy="36" rx="9" ry="13" fill="url(#${bean.id})" stroke="#6b3a28" stroke-width="2.2" transform="rotate(-28 26 36)"/>
-      <ellipse cx="40" cy="34" rx="9" ry="13" fill="url(#${bean.id})" stroke="#6b3a28" stroke-width="2.2" transform="rotate(22 40 34)"/>
-      <path d="M24 30 q2 8 0 14" stroke="#f6d2b0" stroke-width="1.4" fill="none"/>
-      ${face(24, 36, 0.62)}${face(40, 34, 0.62)}`,
-      bean.def,
-      false,
-    ));
-  }
-  if (chain === "coffee" && step === 2) return svg(jar("#d7b08a", "#8a5a32", 2));
-  if (chain === "bake" && step === 1) {
-    const sack = gid("#fff6e4", "#e7c99a");
-    return svg(glossy(
-      `<path d="M20 30 h24 l4 6 v12 a9 9 0 0 1-9 8 h-14 a9 9 0 0 1-9-8 V36 z" fill="url(#${sack.id})" stroke="#6b4636" stroke-width="2.2"/>
-      <ellipse cx="32" cy="30" rx="10" ry="4" fill="#f3ddb4" stroke="#6b4636" stroke-width="1.6"/>
-      <path d="M28 40 h8" stroke="#c9843a" stroke-width="2" stroke-linecap="round"/>`,
-      sack.def,
-    ));
-  }
-  if (chain === "bake" && step === 2) {
-    return svg(glossy(`<ellipse cx="32" cy="40" rx="16" ry="12" fill="#f6d7a4" stroke="#6b4636" stroke-width="2.2"/><ellipse cx="32" cy="36" rx="11" ry="7" fill="#fff1d4"/><ellipse cx="28" cy="34" rx="3" ry="2" fill="#fff" opacity=".7"/>`));
-  }
-  if (chain === "tea" && step === 1) {
-    return svg(glossy(
-      `<path d="M32 48 C16 36 14 20 28 14 C30 28 32 36 32 48 Z" fill="#3ecf6e" stroke="#1f6b38" stroke-width="2"/>
-      <path d="M32 48 C48 34 52 18 36 12 C34 26 32 36 32 48 Z" fill="#7ed957" stroke="#1f6b38" stroke-width="2"/>
-      <path d="M32 14 v30" stroke="#146b32" stroke-width="1.8"/>
-      <ellipse cx="28" cy="24" rx="3" ry="5" fill="#fff" opacity=".35"/>`,
-      "",
-      [32, 36, 0.55],
-    ));
-  }
-  if ((chain === "nut" || chain === "honey") && step === 1) return svg(jar(look.a, look.deep, 1));
-  if (look.family === "cup") {
-    const foam = step >= 5 ? "#fff" : look.b;
-    return svg(cup(look.a, look.deep, foam, step, step >= 7 ? `<circle cx="30" cy="40" r="2.4" fill="#fff" opacity=".8"/>` : ""));
-  }
-  if (look.family === "fruit") return svg(fruit(look.a, look.deep, look.leaf ?? "#3ecf6e", step));
-  if (look.family === "cold") return svg(cold(look.a, look.deep, step));
-  if (look.family === "jar") return svg(step >= 6 ? cake(look.a, look.deep, look.b, step) : jar(look.a, look.deep, step));
-  return svg(cake(look.a, look.deep, look.b, step));
+  if (chain === "coffee") return cans("#f0a56a", "#e07a32", step, false);
+  if (chain === "berry") return kibble(step);
+  if (chain === "bake") return cans("#8fd4f2", "#3aa0c8", step, true);
+  if (chain === "tea") return milk(step);
+  if (chain === "ice") return tubes(step);
+  if (chain === "cocoa") return bones(step);
+  if (chain === "citrus") return driedFish(step);
+  if (chain === "nut") return jerky(step);
+  if (chain === "bloom") return toys(step);
+  if (chain === "cream") return outfit(step);
+  return nest(step);
 }
 
 export function generatorIcon(chain: ChainId): string {
-  const look = LOOK[chain];
-  const g = gid("#fff8ee", "#f0d8bc");
-  const hopper = gid(look.a, look.deep);
-  return svg(glossy(
-    `<rect x="10" y="26" width="40" height="24" rx="12" fill="url(#${g.id})" stroke="#7a4a3a" stroke-width="2.4"/>
-    <rect x="20" y="10" width="20" height="18" rx="8" fill="url(#${hopper.id})" stroke="#7a4a3a" stroke-width="2"/>
-    <circle cx="42" cy="38" r="6" fill="#fff" stroke="#6b4636" stroke-width="1.8"/>
-    <path d="M18 38 h14" stroke="${look.deep}" stroke-width="3" stroke-linecap="round"/>
-    <path d="M46 10 l2 5 h5 l-4 3 1.5 5-4.5-3-4.5 3 1.5-5-4-3h5z" fill="#7ecbff" stroke="#1d6f9a" stroke-width="1"/>`,
-    g.def + hopper.def,
-    [30, 40, 0.7],
-  ));
+  const tones: Record<ChainId, [string, string]> = {
+    coffee: ["#ffb06a", "#e07a32"],
+    berry: ["#ff8aa8", "#e24b6a"],
+    bake: ["#8fd4f2", "#3aa0c8"],
+    tea: ["#b6f0a0", "#3cb85a"],
+    ice: ["#ffb08a", "#f08a6a"],
+    cocoa: ["#f0c49a", "#c4844a"],
+    citrus: ["#ffe14a", "#f0a202"],
+    nut: ["#ffc48a", "#e07a32"],
+    bloom: ["#ff9ed0", "#e86aab"],
+    cream: ["#ffe08a", "#f2b84a"],
+    honey: ["#ffd98a", "#e2a325"],
+  };
+  const [light, deep] = tones[chain];
+  const shell = gid("#fff8ee", "#f3d7bc");
+  const hop = gid(light, deep);
+  const mark =
+    chain === "bake" || chain === "citrus"
+      ? `<ellipse cx="29" cy="40" rx="6" ry="3" fill="#fff"/><path d="M34 40 l5 -2.5 v5 z" fill="#fff"/>`
+      : chain === "cocoa"
+        ? `<rect x="22" y="38" width="14" height="4" rx="2" fill="#fff6ea" stroke="#c4844a" stroke-width="1"/>`
+        : chain === "bloom"
+          ? `<circle cx="28" cy="40" r="5" fill="#fff"/><path d="M24 40 h8 M28 36 v8" stroke="${deep}" stroke-width="1.3"/>`
+          : paw(28, 36, "#fff");
+  return svg(
+    glossy(
+      `<rect x="8" y="24" width="46" height="26" rx="13" fill="url(#${shell.id})" stroke="#7a4a3a" stroke-width="2.3"/>
+       <rect x="18" y="8" width="22" height="18" rx="8" fill="url(#${hop.id})" stroke="#7a4a3a" stroke-width="2"/>
+       ${mark}
+       <path d="M50 6 l1.6 4 h4 l-3.2 2.4 1.2 4 -3.6-2.4 -3.6 2.4 1.2-4 -3.2-2.4 h4 z" fill="#7ecbff" stroke="#1d6f9a" stroke-width="0.8"/>`,
+      shell.def + hop.def,
+      [30, 42, 0.55],
+    ),
+  );
 }
 
 export function toolIcon(tool: ToolId, tier = 1): string {
@@ -233,72 +280,74 @@ export function toolIcon(tool: ToolId, tier = 1): string {
   ));
 }
 
-export function faceIcon(look: Look, skin: string, hairColor: string): string {
-  const accessory =
-    look === "straw"
-      ? `<ellipse cx="32" cy="24" rx="18" ry="5" fill="#f0c14e"/><rect x="24" y="16" width="16" height="8" fill="#f0c14e"/>`
-      : look === "cap"
-        ? `<path d="M16 28 h26 a10 10 0 0 0 10-8 h-8 a12 12 0 0 0-20 0 z" fill="#3a6ea5"/>`
-        : look === "beret"
-          ? `<ellipse cx="34" cy="22" rx="16" ry="8" fill="#8d3d4a"/>`
-          : look === "ribbon"
-            ? `<path d="M40 20 l8-6 l-2 10 z M40 20 l8 8 l-10-2 z" fill="#ef6d88"/>`
-            : look === "beanie"
-              ? `<path d="M18 30 a14 14 0 0 1 28 0 z" fill="#4e86ab"/><rect x="18" y="28" width="28" height="5" fill="#f7f1e4"/>`
-              : look === "hood"
-                ? `<path d="M14 40 v-8 a18 18 0 0 1 36 0 v8" fill="#6d8f72"/>`
-                : "";
-  const hairShape =
-    look === "bun"
-      ? `<circle cx="46" cy="30" r="7" fill="${hairColor}"/><path d="M18 36 a14 12 0 0 1 28 0 v6 h-28 z" fill="${hairColor}"/>`
-      : look === "bob"
-        ? `<path d="M16 36 a16 16 0 0 1 32 0 v12 h-6 v-8 h-20 v8 h-6 z" fill="${hairColor}"/>`
-        : `<path d="M18 34 a14 14 0 0 1 28 0 v8 h-28 z" fill="${hairColor}"/>`;
+export function faceIcon(species: Species, coat: string, accent: string, look: Look): string {
+  const cat = species === "cat";
+  const floppy = !cat && (look === "hood" || look === "bun" || look === "bob");
+  const ears = cat
+    ? `<path d="M16 32 L22 10 L32 28 Z" fill="${coat}" stroke="${accent}" stroke-width="1.4"/>
+       <path d="M48 28 L58 10 L64 32 Z" fill="${coat}" stroke="${accent}" stroke-width="1.4"/>
+       <path d="M20 28 L24 16 L30 28 Z" fill="#ffb7c8"/>
+       <path d="M50 28 L54 16 L60 28 Z" fill="#ffb7c8"/>`
+    : floppy
+      ? `<ellipse cx="14" cy="40" rx="8" ry="12" fill="${coat}" stroke="${accent}" stroke-width="1.4"/>
+         <ellipse cx="50" cy="40" rx="8" ry="12" fill="${coat}" stroke="${accent}" stroke-width="1.4"/>`
+      : `<path d="M14 34 L20 14 L30 32 Z" fill="${coat}" stroke="${accent}" stroke-width="1.4"/>
+         <path d="M34 32 L44 14 L50 34 Z" fill="${coat}" stroke="${accent}" stroke-width="1.4"/>`;
+  const stripes = look === "straw" ? `<path d="M24 30 q8 4 16 0 M22 36 q10 5 20 0 M24 42 q8 3 14 0" stroke="${accent}" stroke-width="1.3" fill="none" opacity=".7"/>` : "";
+  const bow = look === "ribbon" ? `<path d="M40 18 l8-6 -2 10 z M40 18 l8 6 -10-1 z" fill="#ff7aa8"/>` : "";
+  const mask = look === "beanie" ? `<path d="M20 34 h24 v8 h-24 z" fill="${accent}" opacity=".35"/>` : "";
+  const nose = cat ? `<path d="M30 42 l2 2 2-2 z" fill="#ff8aa8"/>` : `<ellipse cx="32" cy="43" rx="2.2" ry="1.6" fill="#5a3a32"/>`;
+  const whiskers = cat ? `<path d="M12 42 h10 M42 42 h10 M14 46 h8 M42 46 h8" stroke="#7a5a4a" stroke-width="1" stroke-linecap="round"/>` : "";
   return svg(`
-    <circle cx="32" cy="36" r="14" fill="${skin}"/>
-    ${hairShape}
-    ${accessory}
-    <circle cx="27" cy="36" r="1.4" fill="#3a2a24"/>
-    <circle cx="37" cy="36" r="1.4" fill="#3a2a24"/>
-    <path d="M28 42 q4 3 8 0" stroke="#c46a5a" stroke-width="1.4" fill="none" stroke-linecap="round"/>
-    <circle cx="24" cy="40" r="2" fill="#f2a0a0" opacity=".7"/>
-    <circle cx="40" cy="40" r="2" fill="#f2a0a0" opacity=".7"/>
+    ${ears}
+    <circle cx="32" cy="38" r="16" fill="${coat}" stroke="${accent}" stroke-width="1.6"/>
+    ${stripes}${mask}${bow}
+    <ellipse cx="26" cy="38" rx="2" ry="2.4" fill="#3a2a24"/>
+    <ellipse cx="38" cy="38" rx="2" ry="2.4" fill="#3a2a24"/>
+    <ellipse cx="25.4" cy="37.2" rx="0.6" ry="0.7" fill="#fff"/>
+    <ellipse cx="37.4" cy="37.2" rx="0.6" ry="0.7" fill="#fff"/>
+    <ellipse cx="22" cy="42" rx="2.4" ry="1.3" fill="#ff8aa8" opacity=".75"/>
+    <ellipse cx="42" cy="42" rx="2.4" ry="1.3" fill="#ff8aa8" opacity=".75"/>
+    ${nose}
+    <path d="M28 46 q4 3 8 0" stroke="#e46878" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+    ${whiskers}
   `);
 }
 
 export type MascotMood = "idle" | "happy" | "cheer" | "wow";
 
-export function mascotIcon(mood: MascotMood = "idle"): string {
-  const happy = mood === "happy" || mood === "cheer";
-  const eyes = happy
-    ? `<path d="M30 40 q4 4 8 0" stroke="#4a342c" stroke-width="1.7" fill="none" stroke-linecap="round"/>
-       <path d="M46 40 q4 4 8 0" stroke="#4a342c" stroke-width="1.7" fill="none" stroke-linecap="round"/>`
-    : `<ellipse cx="34" cy="40" rx="2.1" ry="2.5" fill="#4a342c"/>
-       <ellipse cx="50" cy="40" rx="2.1" ry="2.5" fill="#4a342c"/>
-       <ellipse cx="33.3" cy="39.2" rx="0.7" ry="0.8" fill="#fff"/>
-       <ellipse cx="49.3" cy="39.2" rx="0.7" ry="0.8" fill="#fff"/>`;
+function duoFace(x: number, y: number, mood: MascotMood, cat: boolean): string {
+  const eyes =
+    mood === "happy" || mood === "cheer"
+      ? `<path d="M${x - 6} ${y} q3 3 6 0" stroke="#4a342c" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+         <path d="M${x + 2} ${y} q3 3 6 0" stroke="#4a342c" stroke-width="1.5" fill="none" stroke-linecap="round"/>`
+      : `<ellipse cx="${x - 3}" cy="${y}" rx="1.5" ry="1.9" fill="#3a2a24"/>
+         <ellipse cx="${x + 5}" cy="${y}" rx="1.5" ry="1.9" fill="#3a2a24"/>`;
   const mouth =
     mood === "wow"
-      ? `<ellipse cx="42" cy="48" rx="3" ry="3.4" fill="#e46878"/>`
-      : mood === "cheer"
-        ? `<path d="M34 46 q8 8 16 0" stroke="#e46878" stroke-width="1.8" fill="#ffb0c4" stroke-linecap="round"/>`
-        : `<path d="M36 47 q6 5 12 0" stroke="#e46878" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
-  const spark = mood === "cheer" ? `<path d="M64 18 l1.2 3 h3 l-2.4 1.8.9 3-2.7-1.8-2.7 1.8.9-3L63 21h3z" fill="#ffe56a"/>` : "";
+      ? `<ellipse cx="${x + 1}" cy="${y + 6}" rx="2" ry="2.2" fill="#e46878"/>`
+      : `<path d="M${x - 2} ${y + 5} q3 3 6 0" stroke="#e46878" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+  return `${eyes}
+    <ellipse cx="${x - 7}" cy="${y + 3}" rx="2" ry="1.1" fill="#ff8aa8" opacity=".8"/>
+    <ellipse cx="${x + 8}" cy="${y + 3}" rx="2" ry="1.1" fill="#ff8aa8" opacity=".8"/>
+    ${cat ? `<path d="M${x} ${y + 4} l1.4 1.4 1.4-1.4 z" fill="#ff8aa8"/>` : `<ellipse cx="${x + 1}" cy="${y + 4}" rx="1.5" ry="1.1" fill="#6a4030"/>`}
+    ${mouth}`;
+}
+
+export function mascotIcon(mood: MascotMood = "idle"): string {
+  const spark = mood === "cheer" ? `<path d="M70 12 l1.2 3 h3 l-2.4 1.8.9 3-2.7-1.8-2.7 1.8.9-3-2.4-1.8h3z" fill="#ffe56a"/>` : "";
   return svg(
-    `<ellipse cx="42" cy="74" rx="18" ry="4" fill="#e89ab8" opacity=".35"/>
-    <path d="M24 34 l-6-12 12 6 z" fill="#f6c27a" stroke="#c4844a" stroke-width="1.6"/>
-    <path d="M60 34 l6-12 -12 6 z" fill="#f6c27a" stroke="#c4844a" stroke-width="1.6"/>
-    <ellipse cx="22" cy="28" rx="3" ry="2" fill="#ff8ab0"/>
-    <ellipse cx="62" cy="28" rx="3" ry="2" fill="#ff8ab0"/>
-    <ellipse cx="42" cy="46" rx="20" ry="18" fill="#f6c56a" stroke="#e09a3a" stroke-width="2"/>
-    <ellipse cx="42" cy="30" rx="16" ry="8" fill="#fff6ea" stroke="#f0d2b0" stroke-width="1"/>
-    <ellipse cx="34" cy="28" rx="4" ry="2" fill="#fff" opacity=".8"/>
-    ${eyes}
-    <ellipse cx="28" cy="44" rx="3.2" ry="1.8" fill="#ff7aa2" opacity=".85"/>
-    <ellipse cx="56" cy="44" rx="3.2" ry="1.8" fill="#ff7aa2" opacity=".85"/>
-    ${mouth}
-    <path d="M30 58 h24 v8 a6 6 0 0 1-6 6 h-12 a6 6 0 0 1-6-6 z" fill="#ff8ab8"/>
-    <circle cx="42" cy="62" r="1.6" fill="#fff"/>
+    `<ellipse cx="42" cy="74" rx="24" ry="4" fill="#e89ab8" opacity=".35"/>
+    <path d="M10 40 L16 18 L26 38 Z" fill="#fff1d2" stroke="#e0b070" stroke-width="1.4"/>
+    <path d="M34 38 L44 18 L50 40 Z" fill="#fff1d2" stroke="#e0b070" stroke-width="1.4"/>
+    <path d="M14 36 L18 24 L24 36 Z" fill="#ffb7c8"/>
+    <path d="M38 36 L42 24 L48 36 Z" fill="#ffb7c8"/>
+    <ellipse cx="30" cy="48" rx="16" ry="15" fill="#fff3d8" stroke="#e0b070" stroke-width="1.8"/>
+    ${duoFace(28, 46, mood, true)}
+    <ellipse cx="8" cy="52" rx="6" ry="9" fill="#f0b06a" stroke="#c4844a" stroke-width="1.3"/>
+    <ellipse cx="62" cy="52" rx="6" ry="9" fill="#f0b06a" stroke="#c4844a" stroke-width="1.3"/>
+    <ellipse cx="58" cy="50" rx="15" ry="14" fill="#f6c27a" stroke="#c4844a" stroke-width="1.8"/>
+    ${duoFace(56, 48, mood, false)}
     ${spark}`,
     "0 0 84 84",
   );
@@ -306,23 +355,21 @@ export function mascotIcon(mood: MascotMood = "idle"): string {
 
 export function heroIcon(): string {
   return svg(
-    `
-    <circle cx="40" cy="40" r="38" fill="#ffe1c4"/>
-    <path d="M18 78 c6-20 38-24 48-4 v10 h-52 z" fill="#7eb7d8"/>
-    <path d="M24 70 h36 v16 h-36 z" fill="#fff8f1"/>
-    <circle cx="40" cy="40" r="16" fill="#f3c2a0"/>
-    <path d="M22 42 c2-18 34-20 38 0 c-4-8-10-10-19-8 c-8-4-16-2-19 8 z" fill="#4a342c"/>
-    <circle cx="58" cy="30" r="7" fill="#4a342c"/>
-    <circle cx="34" cy="40" r="5" fill="none" stroke="#5a463c" stroke-width="1.4"/>
-    <circle cx="48" cy="40" r="5" fill="none" stroke="#5a463c" stroke-width="1.4"/>
-    <path d="M39 40 h4" stroke="#5a463c" stroke-width="1.4"/>
-    <circle cx="34" cy="40" r="1.2" fill="#3a2a24"/>
-    <circle cx="48" cy="40" r="1.2" fill="#3a2a24"/>
-    <path d="M35 48 q5 4 10 0" stroke="#c46a5a" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-    <circle cx="30" cy="46" r="2" fill="#f2a0a0" opacity=".8"/>
-    <circle cx="52" cy="46" r="2" fill="#f2a0a0" opacity=".75"/>
-    <circle cx="52" cy="66" r="3" fill="#ef3d55"/>
-    `,
+    `<circle cx="40" cy="42" r="36" fill="#ffe8d2"/>
+    <path d="M16 78 c8-22 40-26 50-4 v8 h-54 z" fill="#ffb6d2"/>
+    <path d="M24 66 h32 v12 h-32 z" fill="#fff8f4"/>
+    <circle cx="40" cy="40" r="15" fill="#f6c7a4"/>
+    <path d="M22 40 c2-16 34-18 36 2 c-6-8-12-8-18-6 c-6-3-14-2-18 4 z" fill="#6a4038"/>
+    <circle cx="56" cy="30" r="6" fill="#6a4038"/>
+    <ellipse cx="34" cy="40" rx="1.6" ry="1.9" fill="#3a2a24"/>
+    <ellipse cx="46" cy="40" rx="1.6" ry="1.9" fill="#3a2a24"/>
+    <path d="M36 46 q4 3 8 0" stroke="#e46878" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+    <circle cx="30" cy="44" r="2" fill="#ff9ab4" opacity=".8"/>
+    <circle cx="50" cy="44" r="2" fill="#ff9ab4" opacity=".8"/>
+    <circle cx="18" cy="62" r="7" fill="#fff3d8" stroke="#e0b070" stroke-width="1.2"/>
+    <path d="M14 60 l2-6 4 5 z M22 60 l-2-6 -3 5 z" fill="#fff3d8"/>
+    <circle cx="62" cy="64" r="7" fill="#f6c27a" stroke="#c4844a" stroke-width="1.2"/>
+    <ellipse cx="56" cy="66" rx="3" ry="4" fill="#f6c27a"/>`,
     "0 0 80 80",
   );
 }
