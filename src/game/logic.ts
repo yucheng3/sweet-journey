@@ -848,11 +848,11 @@ export class Game {
       const wasFull = this.state.energy >= this.state.maxEnergy;
       this.state.energy = Math.min(this.state.maxEnergy, this.state.energy + gain);
       if (this.state.energy >= this.state.maxEnergy || wasFull) this.state.energyAt = now;
-      return ok({ message: `恢復了 ${gain} 點體力` });
+      return ok({ message: `恢復了 ${gain} 點體力`, fx: { kind: "chest", where: ref.where, index: ref.index } });
     }
     const gems = 2 * piece.tier;
     this.state.gems += gems;
-    return ok({ message: `打開了，+${gems} 寶石` });
+    return ok({ message: `打開了，+${gems} 寶石`, fx: { kind: "chest", where: ref.where, index: ref.index } });
   }
 
   clearLock(index: number): Result {

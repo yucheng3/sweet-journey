@@ -102,7 +102,7 @@ export interface Ref {
 }
 
 export type Fx = {
-  kind: "spawn" | "merge" | "swap" | "cheer";
+  kind: "spawn" | "merge" | "swap" | "cheer" | "chest";
   where: "board" | "storage";
   index: number;
   tier?: number;

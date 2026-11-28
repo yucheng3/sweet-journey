@@ -1,5 +1,5 @@
-import { playCheer, playCoin, playDeny, playMerge, playSpawn, prepAudio, syncMusic } from "./audio";
-import { decorCoinCost, decorStarCost, lockPrice, storagePrice } from "./balance";
+import { playCheer, playChest, playCoin, playDeny, playMerge, playSpawn, prepAudio, syncMusic } from "./audio";
+import { EVENT_MS, decorCoinCost, decorStarCost, lockPrice, storagePrice } from "./balance";
 import {
   CHAIN_LIST,
   EVENT_INFO,
@@ -27,6 +27,7 @@ import {
   iconBubble,
   iconCoin,
   iconGem,
+  iconBag,
   iconHelp,
   iconHome,
   iconMap,
@@ -111,6 +112,9 @@ let toastTimer = 0;
 let seenCoins = -1;
 let seenGems = -1;
 let saveFailed = false;
+let bagOpen = false;
+let combo = 0;
+let comboAt = 0;
 
 function esc(value: string): string {
   return value.replace(/[&<>"']/g, (ch) => {
@@ -164,13 +168,28 @@ function clockText(now: number): { energy: string; next: string; full: string } 
 }
 
 function paintClock(): void {
-  const changed = game.tick(Date.now());
-  const text = clockText(Date.now());
+  const now = Date.now();
+  const changed = game.tick(now);
+  const text = clockText(now);
   app.querySelectorAll<HTMLElement>("[data-bind]").forEach((el) => {
     const key = el.dataset.bind;
     if (key === "energy") el.textContent = text.energy;
     if (key === "next") el.textContent = text.next;
     if (key === "full") el.textContent = text.full;
+  });
+  const midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  const dayLeft = midnight.getTime() - now;
+  const block = 4 * 60 * 60 * 1000;
+  const left: Record<string, number> = {
+    event: game.state.event.startAt + EVENT_MS - now,
+    daily: dayLeft,
+    streak: dayLeft,
+    boost: Math.ceil(now / block) * block - now,
+  };
+  app.querySelectorAll<HTMLElement>("[data-cd]").forEach((el) => {
+    const key = el.dataset.cd ?? "";
+    if (key in left) el.textContent = remainLabel(left[key]);
   });
   app.querySelectorAll(".cell.is-gen").forEach((el) => el.classList.toggle("is-dry", game.state.energy <= 0));
   const energyBtn = app.querySelector(".pill.energy");
@@ -185,7 +204,8 @@ function pieceHTML(piece: Piece, anim = ""): string {
     piece.kind === "generator"
       ? `<span class="pips">${[1, 2, 3, 4].map((n) => `<i class="${n <= piece.level ? "on" : ""}"></i>`).join("")}</span><i class="strip" style="background:${chainColor(piece.chainId)}"></i>`
       : `<span class="badge">${piece.tier}</span>`;
-  return `<span class="piece ${piece.kind === "generator" ? "is-machine" : ""} ${anim}">${icon}${extra}</span>`;
+  const juicy = piece.kind === "tool" || (piece.kind === "item" && piece.tier >= 8) ? "sparkle" : "";
+  return `<span class="piece ${piece.kind === "generator" ? "is-machine" : ""} ${juicy} ${anim}">${icon}${extra}</span>`;
 }
 
 function sheetPiece(): Piece | null {
@@ -215,10 +235,20 @@ function tip(): { text: string; hot: boolean; skip: boolean } {
   return { text: getLocation(game.state.locationId).tip, hot: false, skip: false };
 }
 
+function remainLabel(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  if (days > 0) return `${days}天 ${hours}時`;
+  if (hours > 0) return `${hours}時 ${minutes}分`;
+  return `${minutes}分 ${total % 60}秒`;
+}
+
 function renderTop(): void {
   const state = game.state;
   const loc = getLocation(state.locationId);
-  const pct = Math.max(0, Math.min(100, (state.xp / xpToNext(state.level)) * 100));
+  const pct = Math.max(4, Math.min(100, (state.xp / xpToNext(state.level)) * 100));
   const now = Date.now();
   const text = clockText(now);
   const coinPop = seenCoins >= 0 && state.coins > seenCoins;
@@ -227,25 +257,53 @@ function renderTop(): void {
   seenGems = state.gems;
   topEl.innerHTML = `
     <div class="row">
-      <div class="avatar">${heroIcon()}</div>
-      <div class="id">
-        <strong>沐甜</strong>
-        <button type="button" class="locbtn" data-act="open-map">${esc(loc.name)}<small>${esc(loc.region)}</small></button>
-      </div>
-      <div class="xp">
-        <span>Lv.${state.level}</span>
-        <div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
-      </div>
-      <button type="button" class="iconbtn" data-act="open-sound" aria-label="聲音">${iconSound(state.sound || state.music)}</button>
-    </div>
-    <div class="pills">
-      <button type="button" class="pill energy ${state.energy < 10 ? "is-low" : ""}" data-act="open-energy" aria-label="體力">
-        ${iconBolt()}<span data-bind="energy">${text.energy}</span><span data-bind="next">${text.next}</span>
+      <button type="button" class="avatar-ring" style="--pct:${pct}%" data-act="open-map" aria-label="${esc(loc.name)}">
+        <span class="avatar">${heroIcon()}</span>
+        <span class="lv-pip">${state.level}</span>
       </button>
-      <span class="pill ${coinPop ? "pop" : ""}">${iconCoin()}<b>${state.coins}</b></span>
-      <span class="pill">${iconStar()}<b>${state.stars}</b></span>
-      <span class="pill ${gemPop ? "pop" : ""}">${iconGem()}<b>${state.gems}</b></span>
+      <button type="button" class="pill energy ${state.energy < 10 ? "is-low" : ""}" data-act="open-energy" aria-label="體力">
+        ${iconBolt()}<span data-bind="energy">${text.energy}</span><span class="plus">+</span>
+      </button>
+      <span class="pill coins ${coinPop ? "pop" : ""}" data-hud="coins">${iconCoin()}<b data-bind="coins">${state.coins}</b><button type="button" class="plus" data-act="open-map" aria-label="地圖">+</button></span>
+      <span class="pill gems ${gemPop ? "pop" : ""}" data-hud="gems">${iconGem()}<b>${state.gems}</b><button type="button" class="plus" data-act="open-energy" aria-label="補體力">+</button></span>
+      <span class="pill stars" data-hud="stars">${iconStar()}<b>${state.stars}</b></span>
+      <button type="button" class="iconbtn" data-act="open-sound" aria-label="聲音">${iconSound(state.sound || state.music)}</button>
     </div>`;
+}
+
+function renderEvents(): void {
+  const now = Date.now();
+  const eventLeft = game.state.event.startAt + EVENT_MS - now;
+  const midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  const dayLeft = midnight.getTime() - now;
+  const block = 4 * 60 * 60 * 1000;
+  const boostLeft = Math.ceil(now / block) * block - now;
+  const tasksDone = game.state.daily.tasks.filter((task) => task.claimed).length;
+  const fairReady = EVENT_INFO.milestones.some((milestone, index) => game.state.event.petals >= milestone.petals && !game.state.event.claimed.includes(index));
+  artEl.innerHTML = `
+    <button type="button" class="ev petal" data-act="open-journey">
+      ${fairReady ? `<em class="badge-n">!</em>` : ""}
+      <b>花瓣祭</b>
+      <i class="meter"><b style="width:${Math.min(100, (game.state.event.petals / 140) * 100)}%"></b></i>
+      <small data-cd="event">${remainLabel(eventLeft)}</small>
+    </button>
+    <button type="button" class="ev daily" data-act="open-journey">
+      <b>每日甜點 ${tasksDone}/3</b>
+      <i class="meter"><b style="width:${(tasksDone / 3) * 100}%"></b></i>
+      <small data-cd="daily">${remainLabel(dayLeft)}</small>
+    </button>
+    <button type="button" class="ev login" data-act="open-journey">
+      ${game.state.streak.claimed ? "" : `<em class="badge-n">1</em>`}
+      <b>連登 ${game.state.streak.count} 天</b>
+      <i class="meter"><b style="width:${((game.state.streak.count % 7) / 7) * 100}%"></b></i>
+      <small data-cd="streak">${remainLabel(dayLeft)}</small>
+    </button>
+    <button type="button" class="ev boost" data-act="open-journey">
+      <b>甜度 150%</b>
+      <i class="meter"><b style="width:70%"></b></i>
+      <small data-cd="boost">${remainLabel(boostLeft)}</small>
+    </button>`;
 }
 
 function renderOrders(): void {
@@ -283,9 +341,15 @@ function renderBoard(): void {
   const mark = flash;
   const wanted = new Set<string>();
   for (const order of game.state.orders) for (const line of order.lines) wanted.add(`${line.chainId}:${line.tier}`);
+  const pairCounts = new Map<string, number>();
+  for (const piece of game.state.board) {
+    if (!piece || piece.kind === "tool") continue;
+    const key = piece.kind === "item" ? `i:${piece.chainId}:${piece.tier}` : `g:${piece.chainId}:${piece.level}`;
+    pairCounts.set(key, (pairCounts.get(key) ?? 0) + 1);
+  }
   boardEl.innerHTML = game.state.board
     .map((piece, index) => {
-      const classes = ["cell"];
+      const classes = ["cell", (Math.floor(index / 7) + (index % 7)) % 2 ? "tile-b" : "tile-a"];
       const locked = !!game.state.locked[index];
       if (locked && !piece) classes.push("is-locked");
       if (!piece) classes.push("is-empty");
@@ -293,6 +357,10 @@ function renderBoard(): void {
         classes.push("is-gen");
         if (game.state.energy <= 0) classes.push("is-dry");
       } else if (piece.kind !== "tool" && wanted.has(`${piece.chainId}:${piece.tier}`)) classes.push("is-wanted");
+      if (piece && piece.kind !== "tool") {
+        const key = piece.kind === "item" ? `i:${piece.chainId}:${piece.tier}` : `g:${piece.chainId}:${piece.level}`;
+        if ((pairCounts.get(key) ?? 0) >= 2) classes.push("is-pair");
+      }
       if (piece?.kind === "item" && game.state.merges === 0 && piece.chainId === "coffee" && piece.tier === 1) classes.push("nudge");
       if (sheet && sheet.where === "board" && sheet.index === index) classes.push("is-selected");
       let anim = "";
@@ -300,7 +368,8 @@ function renderBoard(): void {
         anim = mark.kind === "merge" ? "anim-merge" : "anim-spawn";
       }
       const label = piece ? pieceTitle(piece) : locked ? "鎖住的格子" : "空格";
-      return `<button type="button" class="${classes.join(" ")}" data-where="board" data-i="${index}" aria-label="${esc(label)}">${piece ? pieceHTML(piece, anim) : locked ? `<span class="lock">鎖</span>` : ""}</button>`;
+      const bolt = piece?.kind === "generator" ? `<span class="bolt-badge">${iconBolt()}</span>` : "";
+      return `<button type="button" class="${classes.join(" ")}" data-where="board" data-i="${index}" aria-label="${esc(label)}">${piece ? pieceHTML(piece, anim) : locked ? `<span class="lock">鎖</span>` : ""}${bolt}</button>`;
     })
     .join("");
 }
@@ -320,14 +389,36 @@ function renderStorage(): void {
       return `<button type="button" class="slot ${piece ? "" : "is-empty"} ${selected}" data-where="storage" data-i="${index}" aria-label="${esc(label)}">${piece ? pieceHTML(piece, anim) : ""}</button>`;
     })
     .join("");
+  storageEl.classList.toggle("is-shut", !bagOpen);
   storageEl.innerHTML = bubble + slots;
+}
+
+function infoCopy(): { title: string; detail: string } {
+  const piece = sheetPiece();
+  if (piece) {
+    const rank = piece.kind === "generator" ? piece.level : piece.tier;
+    const verb =
+      piece.kind === "generator" ? "點擊收集原料，花費 1 點體力。合成後生產器會升級。" : piece.kind === "item" ? "點擊查看。合成後提升至下一等級。" : pieceDetail(piece);
+    return { title: `${pieceTitle(piece)}（等級.${rank}）`, detail: verb };
+  }
+  const hint = tip();
+  return { title: hint.hot ? "跟著做做看" : getLocation(game.state.locationId).name, detail: hint.text };
 }
 
 function renderDock(): void {
   const hint = tip();
+  const info = infoCopy();
+  const packed = game.state.bubbles.length + game.state.storage.filter(Boolean).length;
   dockEl.innerHTML = `
-    <p class="tipline ${hint.hot ? "is-hot" : ""}">${esc(hint.text)}${hint.skip ? `<button type="button" data-act="skip-guide">略過</button>` : ""}</p>
-    <div class="actions">
+    <div class="infobar">
+      <button type="button" class="suitcase" data-act="toggle-bag" aria-label="收納">${iconBag()}${packed ? `<em>${packed}</em>` : ""}</button>
+      <div class="info-copy">
+        <strong>${esc(info.title)}</strong>
+        <span>${esc(info.detail)}${hint.skip ? "" : ""}</span>
+      </div>
+      ${hint.skip ? `<button type="button" class="skip" data-act="skip-guide">略過</button>` : ""}
+    </div>
+    <div class="actions slim">
       <button type="button" data-act="open-map">${iconMap()}<span>地圖</span></button>
       <button type="button" data-act="open-decor">${iconHome()}<span>佈置</span></button>
       <button type="button" data-act="open-codex">${iconBook()}<span>圖鑑</span></button>
@@ -427,7 +518,7 @@ function modalHTML(modal: Modal): string {
     </div></div>`;
   }
   if (modal.type === "level") {
-    return `<div class="backdrop is-center" data-act="close"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" data-act="noop">
+    return `<div class="backdrop is-center level-up" data-act="close"><div class="rays" aria-hidden="true"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" data-act="noop">
       <div class="hero-wrap">${heroIcon()}</div>
       <p class="lead">升級了</p>
       <h2 id="dlg-title">Lv.${modal.level}</h2>
@@ -625,9 +716,8 @@ function render(): void {
     app.dataset.loc = game.state.locationId;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME[game.state.locationId] ?? "#1f8a96");
     document.title = `甜旅日記 · ${getLocation(game.state.locationId).name}`;
-    const place = getLocation(game.state.locationId);
-    artEl.innerHTML = `${sceneArt(game.state.locationId, game.state.decor[game.state.locationId] ?? 0)}<span class="vista-label"><b>${esc(place.name)}</b><span>${esc(place.chapter)}</span></span>`;
     renderTop();
+    renderEvents();
     renderOrders();
     renderBoard();
     renderStorage();
@@ -667,17 +757,97 @@ function burst(el: Element, color: string): void {
   node.className = "burst";
   node.style.left = `${rect.left + rect.width / 2}px`;
   node.style.top = `${rect.top + rect.height / 2}px`;
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 14; i++) {
     const bit = document.createElement("i");
-    const angle = (Math.PI * 2 * i) / 8;
-    const dist = 18 + (i % 3) * 8;
-    bit.style.background = i % 2 ? color : "#fff4c2";
+    const angle = (Math.PI * 2 * i) / 14 + (i % 2) * 0.2;
+    const dist = 22 + (i % 4) * 10;
+    if (i % 3 === 0) bit.className = "star";
+    bit.style.background = i % 2 ? color : "#ffe56a";
     bit.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
     bit.style.setProperty("--dy", `${Math.sin(angle) * dist}px`);
     node.appendChild(bit);
   }
   fxEl.appendChild(node);
-  window.setTimeout(() => node.remove(), 600);
+  window.setTimeout(() => node.remove(), 700);
+}
+
+function flyTo(from: DOMRect | null | undefined, selector: string, color: string, count: number): void {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    app.querySelector(selector)?.classList.add("pop");
+    return;
+  }
+  const target = app.querySelector(selector);
+  if (!target) return;
+  const end = target.getBoundingClientRect();
+  const sx = from ? from.left + from.width / 2 : window.innerWidth / 2;
+  const sy = from ? from.top : window.innerHeight * 0.42;
+  const ex = end.left + end.width * 0.35;
+  const ey = end.top + end.height / 2;
+  const n = Math.min(8, Math.max(3, count));
+  for (let i = 0; i < n; i++) {
+    const node = document.createElement("i");
+    node.className = "flyer";
+    node.style.background = color;
+    fxEl.appendChild(node);
+    const cx = (sx + ex) / 2 + (i - n / 2) * 26;
+    const cy = Math.min(sy, ey) - 70 - (i % 3) * 16;
+    const start = performance.now() + i * 36;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 520);
+      if (t < 0) {
+        window.requestAnimationFrame(step);
+        return;
+      }
+      const u = 1 - t;
+      const x = u * u * sx + 2 * u * t * cx + t * t * ex;
+      const y = u * u * sy + 2 * u * t * cy + t * t * ey;
+      node.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${1.15 - t * 0.35})`;
+      if (t < 1) window.requestAnimationFrame(step);
+      else {
+        node.remove();
+        target.classList.remove("pop");
+        void (target as HTMLElement).offsetWidth;
+        target.classList.add("pop");
+      }
+    };
+    window.requestAnimationFrame(step);
+  }
+}
+
+function showChest(origin: DOMRect | null | undefined, gems: boolean): void {
+  playChest(game.state.sound);
+  buzz(12);
+  const node = document.createElement("div");
+  node.className = "chest-pop";
+  node.innerHTML = toolIcon("energy", 2);
+  const x = origin ? origin.left + origin.width / 2 : window.innerWidth / 2;
+  const y = origin ? origin.top + origin.height / 2 : window.innerHeight * 0.55;
+  node.style.left = `${x}px`;
+  node.style.top = `${y}px`;
+  fxEl.appendChild(node);
+  window.setTimeout(() => node.remove(), 760);
+  window.setTimeout(() => {
+    flyTo(origin, gems ? "[data-hud='gems']" : ".pill.energy", gems ? "#8b7cf7" : "#7ad7f0", gems ? 6 : 5);
+    burstAt(x, y, gems ? "#b7a8ff" : "#7ad7f0");
+  }, 420);
+}
+
+function burstAt(x: number, y: number, color: string): void {
+  const node = document.createElement("div");
+  node.className = "burst";
+  node.style.left = `${x}px`;
+  node.style.top = `${y}px`;
+  for (let i = 0; i < 10; i++) {
+    const bit = document.createElement("i");
+    const angle = (Math.PI * 2 * i) / 10;
+    bit.className = i % 2 ? "star" : "";
+    bit.style.background = color;
+    bit.style.setProperty("--dx", `${Math.cos(angle) * (18 + i * 3)}px`);
+    bit.style.setProperty("--dy", `${Math.sin(angle) * (18 + i * 3)}px`);
+    node.appendChild(bit);
+  }
+  fxEl.appendChild(node);
+  window.setTimeout(() => node.remove(), 700);
 }
 
 function floatText(origin: DOMRect | null | undefined, text: string): void {
@@ -692,10 +862,10 @@ function floatText(origin: DOMRect | null | undefined, text: string): void {
   window.setTimeout(() => node.remove(), 800);
 }
 
-function shake(): void {
-  app.classList.remove("shake");
+function shake(big = false): void {
+  app.classList.remove("shake", "shake-big");
   void app.offsetWidth;
-  app.classList.add("shake");
+  app.classList.add(big ? "shake-big" : "shake");
 }
 
 function buzz(ms: number): void {
@@ -707,13 +877,15 @@ function buzz(ms: number): void {
   }
 }
 
-function cheer(): void {
+let cheerFace = "";
+
+function cheer(coins?: number): void {
   const node = document.createElement("div");
   node.className = "cheer";
-  node.textContent = "送出去了";
+  node.innerHTML = `${cheerFace ? `<span class="cheer-face">${cheerFace}</span>` : ""}<b>謝謝！</b>${coins ? `<small>+${coins} 金幣</small>` : "<small>旅人好開心</small>"}`;
   fxEl.appendChild(node);
-  window.setTimeout(() => node.remove(), 900);
-  buzz(16);
+  window.setTimeout(() => node.remove(), 1100);
+  buzz(18);
 }
 
 function applyResult(result: Result, origin?: DOMRect | null, closeOnSuccess = false): void {
@@ -741,16 +913,32 @@ function applyResult(result: Result, origin?: DOMRect | null, closeOnSuccess = f
   if (result.float?.coins) {
     floatText(origin, `+${result.float.coins}`);
     playCoin(game.state.sound);
+    flyTo(origin, "[data-hud='coins']", "#f0b429", Math.min(7, 3 + Math.floor(result.float.coins / 20)));
+  }
+  if (result.levelUps.length) {
+    playCheer(game.state.sound);
+    shake(true);
+    flyTo(null, "[data-hud='gems']", "#8b7cf7", 5);
+    buzz(28);
   }
   if (fx?.kind === "cheer") {
     playCheer(game.state.sound);
-    cheer();
+    burstAt(window.innerWidth / 2, window.innerHeight * 0.38, "#ff8ac4");
+    if (!result.levelUps.length) cheer(result.float?.coins);
+  }
+  if (fx?.kind === "chest") {
+    const gems = (result.message ?? "").includes("寶石");
+    showChest(origin, gems);
   }
   if (fx && (fx.kind === "merge" || fx.kind === "spawn")) {
     if (fx.kind === "merge") {
-      playMerge(game.state.sound, fx.tier ?? 1);
-      if ((fx.tier ?? 0) >= 5) shake();
-      buzz((fx.tier ?? 1) >= 6 ? 18 : 10);
+      const now = Date.now();
+      combo = now - comboAt < 2400 ? combo + 1 : 1;
+      comboAt = now;
+      playMerge(game.state.sound, fx.tier ?? 1, combo);
+      shake((fx.tier ?? 1) >= 4 || combo >= 3);
+      buzz((fx.tier ?? 1) >= 6 || combo >= 3 ? 18 : 10);
+      if (combo >= 2) floatText(origin, `連擊 ×${combo}`);
     } else playSpawn(game.state.sound);
     window.requestAnimationFrame(() => {
       const el = app.querySelector(`[data-where="${fx.where}"][data-i="${fx.index}"]`);
@@ -789,6 +977,11 @@ function doAct(el: HTMLElement, origin?: DOMRect): void {
   if (act === "skip-guide") {
     game.state.guideDone = true;
     save();
+    render();
+    return;
+  }
+  if (act === "toggle-bag") {
+    bagOpen = !bagOpen;
     render();
     return;
   }
@@ -903,6 +1096,11 @@ function doAct(el: HTMLElement, origin?: DOMRect): void {
     return;
   }
   if (act === "deliver" && el.dataset.id) {
+    const order = game.state.orders.find((item) => item.id === el.dataset.id);
+    if (order) {
+      const customer = findCustomer(order.customerId);
+      cheerFace = faceIcon(customer.look, customer.skin, customer.hair);
+    }
     applyResult(game.deliver(el.dataset.id, Date.now()), origin);
     return;
   }
@@ -964,7 +1162,7 @@ function handleTap(target: Element | null): void {
     return;
   }
   if (piece.kind === "tool" && (piece.tool === "energy" || piece.tool === "gems")) {
-    applyResult(game.openTool(ref, Date.now()));
+    applyResult(game.openTool(ref, Date.now()), cell.getBoundingClientRect());
     return;
   }
   if (piece.kind === "generator" && ref.where === "board") {
@@ -1122,8 +1320,8 @@ export function mount(root: HTMLElement): void {
     <div class="shell">
       <h1 class="sr-only">甜旅日記</h1>
       <header id="top" class="top"></header>
+      <div id="stage-art" class="events"></div>
       <section class="stage">
-        <button type="button" id="stage-art" class="vista" data-act="open-map" aria-label="打開地圖"></button>
         <div id="orders" class="orders"></div>
       </section>
       <div class="board-wrap"><div id="board" class="board"></div></div>

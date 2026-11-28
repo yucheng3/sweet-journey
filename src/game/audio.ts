@@ -36,11 +36,22 @@ export function playSpawn(enabled: boolean): void {
   tone(520, 0, 0.09, "sine", 0.035);
 }
 
-export function playMerge(enabled: boolean, tier: number): void {
+export function playMerge(enabled: boolean, tier: number, combo = 1): void {
   if (!enabled) return;
   context();
-  tone(380 + tier * 36, 0, 0.1, "triangle", 0.04);
-  tone(560 + tier * 42, 0.08, 0.16, "sine", 0.04);
+  const lift = Math.max(0, combo - 1) * 58;
+  tone(360 + tier * 28 + lift, 0, 0.1, "triangle", 0.05);
+  tone(540 + tier * 30 + lift, 0.07, 0.16, "sine", 0.045);
+  if (combo >= 3) tone(820 + lift, 0.14, 0.2, "triangle", 0.03);
+}
+
+export function playChest(enabled: boolean): void {
+  if (!enabled) return;
+  context();
+  tone(180, 0, 0.08, "square", 0.025);
+  tone(280, 0.1, 0.08, "square", 0.03);
+  tone(520, 0.26, 0.12, "triangle", 0.05);
+  tone(780, 0.36, 0.2, "sine", 0.045);
 }
 
 export function playCoin(enabled: boolean): void {

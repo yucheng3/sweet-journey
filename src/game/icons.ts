@@ -6,120 +6,212 @@ function svg(body: string, viewBox = "0 0 64 64", extra = ""): string {
   return `<svg viewBox="${viewBox}" ${extra} aria-hidden="true">${body}</svg>`;
 }
 
-const shade = `<ellipse cx="32" cy="56" rx="14" ry="3.2" fill="#5c4638" opacity="0.14"/>`;
-const gloss = (x: number, y: number) => `<ellipse cx="${x}" cy="${y}" rx="3.2" ry="2" fill="#fff" opacity="0.55"/>`;
-
-function cup(liquid: string, foam: string, tier: number, extra = ""): string {
-  const gold = tier >= 10 ? `<path d="M18 23 h24" stroke="#e7c56a" stroke-width="2" stroke-linecap="round"/>` : "";
-  const star = tier >= 11 ? `<circle cx="46" cy="14" r="3" fill="#ffd56a"/>` : "";
-  return `${shade}
-    <path d="M18 22 h24 l-2.4 24 a8 8 0 0 1-7.6 6 h-4 a8 8 0 0 1-7.6-6 z" fill="#fffaf6" stroke="#e7d5c6" stroke-width="2"/>
-    <path d="M20 31 h18 l-1.6 13 a6 6 0 0 1-5.6 4 h-3.6 a6 6 0 0 1-5.6-4 z" fill="${liquid}"/>
-    <path d="M19 26 c4 3 8 1 12-1 c4 2 8 4 12 1 v4 c-4 3-8 1-12-1 c-4 2-8 4-12 1 z" fill="${foam}"/>
-    <path d="M42 28 h5.5 a5 5 0 0 1 0 10 h-4.5" fill="none" stroke="#eadccf" stroke-width="2.4"/>
-    ${gold}${star}${extra}${gloss(26, 29)}`;
+let seq = 0;
+function gid(light: string, deep: string): { id: string; def: string } {
+  const id = `sj${++seq}`;
+  return {
+    id,
+    def: `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${light}"/><stop offset="1" stop-color="${deep}"/></linearGradient>`,
+  };
 }
 
-function cake(color: string, cream: string, tier: number): string {
+function glossy(body: string, defs = ""): string {
+  return `<defs>${defs}</defs><ellipse cx="32" cy="55" rx="16" ry="4.2" fill="#3a2418" opacity="0.2"/>${body}`;
+}
+
+function cup(liquid: string, deep: string, foam: string, tier: number, extra = ""): string {
+  const g = gid(liquid, deep);
+  const gold = tier >= 10 ? `<path d="M17 22 h26" stroke="#f2c14e" stroke-width="2.4" stroke-linecap="round"/>` : "";
+  const star = tier >= 11 ? `<path d="M46 12 l1.2 3 h3 l-2.4 1.8.9 3-2.7-1.8-2.7 1.8.9-3-2.4-1.8h3z" fill="#ffe56a"/>` : "";
+  return glossy(
+    `<path d="M16 22 h26 l-3 26 a9 9 0 0 1-8.6 7 h-2.8 a9 9 0 0 1-8.6-7 z" fill="#fffdf8" stroke="#6b4636" stroke-width="2.3"/>
+    <path d="M19 32 h20 l-2 14 a6 6 0 0 1-6 5 h-4 a6 6 0 0 1-6-5 z" fill="url(#${g.id})"/>
+    <path d="M18 26 c5 4 9 1 13-1 c4 3 9 5 13 1 v5 c-4 4-9 1-13-1 c-4 2-8 5-13 1 z" fill="${foam}" stroke="#fff" stroke-width="1"/>
+    <path d="M42 29 h6 a6 6 0 0 1 0 12 h-5" fill="none" stroke="#6b4636" stroke-width="2.6" stroke-linecap="round"/>
+    <ellipse cx="26" cy="30" rx="4" ry="2.2" fill="#fff" opacity=".7"/>
+    ${gold}${star}${extra}`,
+    g.def,
+  );
+}
+
+function cake(color: string, deep: string, cream: string, tier: number): string {
+  const g = gid(cream, color);
   const layers = Math.min(5, 2 + Math.floor(tier / 3));
-  let body = shade;
-  let y = 48;
+  let y = 50;
+  let body = "";
   for (let i = 0; i < layers; i++) {
-    const width = 30 - i * 3;
-    y -= 8;
-    body += `<rect x="${32 - width / 2}" y="${y}" width="${width}" height="8" rx="2.5" fill="${i % 2 ? cream : color}" stroke="#f4e4d4" stroke-width="1"/>`;
+    const width = 34 - i * 3;
+    y -= 9;
+    body += `<rect x="${32 - width / 2}" y="${y}" width="${width}" height="9" rx="3" fill="${i % 2 ? cream : `url(#${g.id})`}" stroke="#6b4636" stroke-width="1.6"/>`;
   }
-  if (tier >= 5) body += `<circle cx="32" cy="${y - 1}" r="3" fill="#fff"/>`;
-  if (tier >= 8) body += `<circle cx="26" cy="${y + 6}" r="1.6" fill="#ef6d88"/><circle cx="38" cy="${y + 4}" r="1.4" fill="#ffd56a"/>`;
-  if (tier >= 11) body += `<circle cx="32" cy="${y - 8}" r="2.4" fill="#ffd56a"/>`;
-  return body;
+  if (tier >= 4) body += `<ellipse cx="32" cy="${y + 2}" rx="6" ry="2.4" fill="#fff" opacity=".65"/>`;
+  if (tier >= 7) body += `<circle cx="24" cy="${y + 10}" r="2.2" fill="#ff5d7a"/><circle cx="40" cy="${y + 8}" r="2" fill="#ffe56a"/>`;
+  if (tier >= 11) body += `<path d="M32 ${y - 10} l1.4 3.4 h3.6 l-2.9 2.1 1.1 3.4L32 ${y - 1.2} l-2.9 2.1 1.1-3.4-2.9-2.1h3.6z" fill="#ffe56a"/>`;
+  return glossy(body, g.def + `<linearGradient id="${g.id}d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}"/><stop offset="1" stop-color="${deep}"/></linearGradient>`);
 }
 
-function fruit(color: string, leaf: string, tier: number): string {
+function fruit(color: string, deep: string, leaf: string, tier: number): string {
   if (tier <= 2) {
-    return `${shade}<ellipse cx="32" cy="38" rx="14" ry="16" fill="${color}"/><path d="M24 26 c6-10 14-8 16 2" fill="${leaf}"/>${gloss(27, 32)}`;
+    const g = gid(color, deep);
+    return glossy(
+      `<ellipse cx="32" cy="38" rx="15" ry="17" fill="url(#${g.id})" stroke="#6b4636" stroke-width="2.2"/>
+      <path d="M24 24 c7-12 16-8 16 2 c-6 2-12 1-16-2z" fill="${leaf}" stroke="#2f6b3a" stroke-width="1.4"/>
+      <ellipse cx="26" cy="34" rx="4" ry="6" fill="#fff" opacity=".45"/>`,
+      g.def,
+    );
   }
   if (tier <= 5) {
-    return `${shade}<path d="M16 40 h32 l-4 12 h-24 z" fill="#f6d7a8"/><ellipse cx="32" cy="36" rx="14" ry="6" fill="#fff6ea"/><ellipse cx="32" cy="32" rx="7" ry="5" fill="${color}"/>`;
+    return glossy(
+      `<path d="M14 38 h36 l-5 14 h-26 z" fill="#f6d7a2" stroke="#6b4636" stroke-width="2"/>
+      <ellipse cx="32" cy="36" rx="15" ry="6" fill="#fff8ee" stroke="#6b4636" stroke-width="1.6"/>
+      <ellipse cx="32" cy="31" rx="8" ry="6" fill="${color}" stroke="#6b4636" stroke-width="1.5"/>
+      <ellipse cx="29" cy="29" rx="2" ry="1.2" fill="#fff" opacity=".7"/>`,
+    );
   }
-  return cake(color, "#fff6ea", tier);
+  return cake(color, deep, "#fff6ea", tier);
 }
 
-function cold(color: string, tier: number): string {
+function cold(color: string, deep: string, tier: number): string {
+  const g = gid("#ffffff", color);
   if (tier <= 2) {
-    return `${shade}<path d="M22 24 h16 l-3 22 h-10 z" fill="${color}" stroke="#fff" stroke-width="2"/><path d="M20 22 h10 l-2 6 h-10 z" fill="#fff" opacity=".8"/>${gloss(28, 30)}`;
+    const ice = gid(color, deep);
+    return glossy(
+      `<path d="M20 22 h18 l-4 24 h-10 z" fill="url(#${ice.id})" stroke="#2a6f8a" stroke-width="2.2"/>
+      <path d="M18 20 h12 l-2 7 h-12 z" fill="#fff" stroke="#2a6f8a" stroke-width="1.6" opacity=".9"/>
+      <path d="M24 28 l6 4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`,
+      ice.def,
+    );
   }
-  return `${shade}<path d="M20 18 h22 v30 a10 10 0 0 1-22 0 z" fill="#f7fcff" stroke="#d5eef8" stroke-width="2"/><path d="M22 30 h18 v8 h-18 z" fill="${color}" opacity=".85"/><circle cx="30" cy="26" r="3" fill="#fff"/>${tier >= 8 ? `<circle cx="40" cy="22" r="2" fill="#ffd56a"/>` : ""}`;
+  return glossy(
+    `<path d="M18 16 h24 v32 a12 12 0 0 1-24 0 z" fill="url(#${g.id})" stroke="#2a6f8a" stroke-width="2.2"/>
+    <path d="M22 34 h16 v10 h-16 z" fill="${deep}" opacity=".55"/>
+    <circle cx="28" cy="24" r="4" fill="#fff" opacity=".75"/>
+    ${tier >= 8 ? `<circle cx="40" cy="20" r="3" fill="#ffe56a"/>` : ""}`,
+    g.def,
+  );
 }
 
-function jar(color: string, tier: number): string {
-  return `${shade}
-    <rect x="22" y="24" width="20" height="26" rx="6" fill="#fffaf4" stroke="#f0e0cc" stroke-width="2"/>
-    <path d="M24 34 h16 v12 a4 4 0 0 1-4 4 h-8 a4 4 0 0 1-4-4 z" fill="${color}"/>
-    <rect x="27" y="16" width="10" height="8" rx="2" fill="${tier >= 8 ? "#e7c56a" : "#f3e6d2"}"/>
-    ${tier >= 10 ? `<circle cx="44" cy="18" r="2.5" fill="#ffd56a"/>` : ""}`;
+function jar(color: string, deep: string, tier: number): string {
+  const g = gid(color, deep);
+  return glossy(
+    `<rect x="20" y="22" width="24" height="28" rx="7" fill="#fffdf8" stroke="#6b4636" stroke-width="2.2"/>
+    <path d="M23 34 h18 v12 a5 5 0 0 1-5 5 h-8 a5 5 0 0 1-5-5 z" fill="url(#${g.id})"/>
+    <rect x="26" y="14" width="12" height="10" rx="3" fill="${tier >= 8 ? "#f2c14e" : "#f6e7d0"}" stroke="#6b4636" stroke-width="1.6"/>
+    <ellipse cx="28" cy="30" rx="3" ry="1.5" fill="#fff" opacity=".65"/>
+    ${tier >= 10 ? `<circle cx="46" cy="16" r="3" fill="#ffe56a"/>` : ""}`,
+    g.def,
+  );
 }
 
-const LOOK: Record<ChainId, { a: string; b: string; family: "cup" | "cake" | "fruit" | "cold" | "jar"; leaf?: string }> = {
-  coffee: { a: "#6b3e2a", b: "#f6e7da", family: "cup" },
-  berry: { a: "#ef4b6a", b: "#fff", family: "fruit", leaf: "#3eac55" },
-  bake: { a: "#e09a3e", b: "#fff6ea", family: "cake" },
-  tea: { a: "#7aaa62", b: "#f4f8ea", family: "cup" },
-  ice: { a: "#bfefff", b: "#fff", family: "cold" },
-  cocoa: { a: "#6b3d2c", b: "#f3d7bc", family: "cake" },
-  citrus: { a: "#f0a202", b: "#fff6d0", family: "fruit", leaf: "#7aaa45" },
-  nut: { a: "#c4844a", b: "#fff1dc", family: "jar" },
-  bloom: { a: "#e56aa8", b: "#fff0f6", family: "fruit", leaf: "#6aaa55" },
-  cream: { a: "#f2d48a", b: "#fffaf0", family: "cake" },
-  honey: { a: "#e2a325", b: "#fff6d2", family: "jar" },
+const LOOK: Record<ChainId, { a: string; deep: string; b: string; family: "cup" | "cake" | "fruit" | "cold" | "jar"; leaf?: string }> = {
+  coffee: { a: "#c4845a", deep: "#5a301c", b: "#fff4ea", family: "cup" },
+  berry: { a: "#ff5d7a", deep: "#c41e45", b: "#fff", family: "fruit", leaf: "#3ecf6e" },
+  bake: { a: "#ffb703", deep: "#e07a1a", b: "#fff6ea", family: "cake" },
+  tea: { a: "#8fd16a", deep: "#3d8f45", b: "#f3ffe8", family: "cup" },
+  ice: { a: "#d7f6ff", deep: "#3aaed0", b: "#fff", family: "cold" },
+  cocoa: { a: "#a86b45", deep: "#4a2818", b: "#f6d7bc", family: "cake" },
+  citrus: { a: "#ffe14a", deep: "#f0a202", b: "#fff6d0", family: "fruit", leaf: "#7ed957" },
+  nut: { a: "#e7a15a", deep: "#8a4b22", b: "#fff1dc", family: "jar" },
+  bloom: { a: "#ff8ac4", deep: "#d43b86", b: "#fff0f6", family: "fruit", leaf: "#5dce74" },
+  cream: { a: "#ffe08a", deep: "#f2b84a", b: "#fffaf0", family: "cake" },
+  honey: { a: "#ffd15a", deep: "#e09a12", b: "#fff6d2", family: "jar" },
 };
 
 export function itemIcon(chain: ChainId, tier: number): string {
   const look = LOOK[chain];
   const step = Math.min(12, Math.max(1, tier));
   if (chain === "coffee" && step === 1) {
-    return svg(`${shade}<ellipse cx="26" cy="36" rx="7" ry="11" fill="#6b3d28" transform="rotate(-24 26 36)"/><ellipse cx="40" cy="34" rx="7" ry="11" fill="#8a5338" transform="rotate(18 40 34)"/>${gloss(28, 32)}`);
+    const bean = gid("#a86b45", "#4a2818");
+    return svg(glossy(
+      `<ellipse cx="26" cy="36" rx="8" ry="12" fill="url(#${bean.id})" stroke="#3a2014" stroke-width="2" transform="rotate(-28 26 36)"/>
+      <ellipse cx="40" cy="34" rx="8" ry="12" fill="url(#${bean.id})" stroke="#3a2014" stroke-width="2" transform="rotate(22 40 34)"/>
+      <path d="M24 30 q2 8 0 14" stroke="#f6d2b0" stroke-width="1.4" fill="none"/>`,
+      bean.def,
+    ));
   }
-  if (chain === "coffee" && step === 2) return svg(jar("#c4a484", 2));
+  if (chain === "coffee" && step === 2) return svg(jar("#d7b08a", "#8a5a32", 2));
   if (chain === "bake" && step === 1) {
-    return svg(`${shade}<path d="M22 28 h20 l3 6 v12 a8 8 0 0 1-8 8 h-10 a8 8 0 0 1-8-8 V34 z" fill="#f6e7c4" stroke="#e2c99a" stroke-width="2"/><ellipse cx="32" cy="28" rx="8" ry="3" fill="#e7d3a2"/>${gloss(30, 34)}`);
+    const sack = gid("#fff6e4", "#e7c99a");
+    return svg(glossy(
+      `<path d="M20 30 h24 l4 6 v12 a9 9 0 0 1-9 8 h-14 a9 9 0 0 1-9-8 V36 z" fill="url(#${sack.id})" stroke="#6b4636" stroke-width="2.2"/>
+      <ellipse cx="32" cy="30" rx="10" ry="4" fill="#f3ddb4" stroke="#6b4636" stroke-width="1.6"/>
+      <path d="M28 40 h8" stroke="#c9843a" stroke-width="2" stroke-linecap="round"/>`,
+      sack.def,
+    ));
   }
-  if (chain === "bake" && step === 2) return svg(`${shade}<ellipse cx="32" cy="38" rx="16" ry="12" fill="#f0d2a4"/><ellipse cx="32" cy="34" rx="11" ry="7" fill="#f8e6c8"/>`);
+  if (chain === "bake" && step === 2) {
+    return svg(glossy(`<ellipse cx="32" cy="40" rx="16" ry="12" fill="#f6d7a4" stroke="#6b4636" stroke-width="2.2"/><ellipse cx="32" cy="36" rx="11" ry="7" fill="#fff1d4"/><ellipse cx="28" cy="34" rx="3" ry="2" fill="#fff" opacity=".7"/>`));
+  }
   if (chain === "tea" && step === 1) {
-    return svg(`${shade}<path d="M32 46 C18 36 16 22 28 16 C30 28 32 36 32 46 Z" fill="#3f8f45"/><path d="M32 46 C48 34 50 20 36 14 C34 28 32 36 32 46 Z" fill="#6aaa4a"/><path d="M32 16 v28" stroke="#2f6b3a" stroke-width="1.6"/>`);
+    return svg(glossy(
+      `<path d="M32 48 C16 36 14 20 28 14 C30 28 32 36 32 48 Z" fill="#3ecf6e" stroke="#1f6b38" stroke-width="2"/>
+      <path d="M32 48 C48 34 52 18 36 12 C34 26 32 36 32 48 Z" fill="#7ed957" stroke="#1f6b38" stroke-width="2"/>
+      <path d="M32 14 v30" stroke="#146b32" stroke-width="1.8"/>
+      <ellipse cx="28" cy="24" rx="3" ry="5" fill="#fff" opacity=".35"/>`,
+    ));
   }
-  if ((chain === "nut" || chain === "honey") && step === 1) return svg(jar(LOOK[chain].a, 1));
+  if ((chain === "nut" || chain === "honey") && step === 1) return svg(jar(look.a, look.deep, 1));
   if (look.family === "cup") {
     const foam = step >= 5 ? "#fff" : look.b;
-    return svg(cup(step >= 6 ? look.a : look.b, foam, step, step >= 7 ? `<circle cx="30" cy="36" r="2" fill="#fff" opacity=".7"/>` : ""));
+    return svg(cup(look.a, look.deep, foam, step, step >= 7 ? `<circle cx="30" cy="40" r="2.4" fill="#fff" opacity=".8"/>` : ""));
   }
-  if (look.family === "fruit") return svg(fruit(look.a, look.leaf ?? "#3eac55", step));
-  if (look.family === "cold") return svg(cold(look.a, step));
-  if (look.family === "jar") return svg(step >= 6 ? cake(look.a, look.b, step) : jar(look.a, step));
-  return svg(cake(look.a, look.b, step));
+  if (look.family === "fruit") return svg(fruit(look.a, look.deep, look.leaf ?? "#3ecf6e", step));
+  if (look.family === "cold") return svg(cold(look.a, look.deep, step));
+  if (look.family === "jar") return svg(step >= 6 ? cake(look.a, look.deep, look.b, step) : jar(look.a, look.deep, step));
+  return svg(cake(look.a, look.deep, look.b, step));
 }
 
 export function generatorIcon(chain: ChainId): string {
-  const color = LOOK[chain].a;
-  return svg(`${shade}
-    <rect x="14" y="26" width="32" height="22" rx="6" fill="#f7efe4" stroke="#e6d3c0" stroke-width="2"/>
-    <rect x="20" y="14" width="16" height="14" rx="4" fill="${color}"/>
-    <circle cx="40" cy="36" r="5" fill="#fff"/>
-    <path d="M18 34 h12" stroke="${color}" stroke-width="3" stroke-linecap="round"/>
-    ${gloss(24, 20)}`);
+  const look = LOOK[chain];
+  const g = gid("#fff8ee", "#f0d8bc");
+  const hopper = gid(look.a, look.deep);
+  return svg(glossy(
+    `<rect x="12" y="28" width="36" height="22" rx="7" fill="url(#${g.id})" stroke="#6b4636" stroke-width="2.3"/>
+    <rect x="20" y="12" width="18" height="18" rx="5" fill="url(#${hopper.id})" stroke="#6b4636" stroke-width="2"/>
+    <circle cx="42" cy="38" r="6" fill="#fff" stroke="#6b4636" stroke-width="1.8"/>
+    <path d="M18 38 h14" stroke="${look.deep}" stroke-width="3" stroke-linecap="round"/>
+    <path d="M46 10 l2 5 h5 l-4 3 1.5 5-4.5-3-4.5 3 1.5-5-4-3h5z" fill="#7ecbff" stroke="#1d6f9a" stroke-width="1"/>`,
+    g.def + hopper.def,
+  ));
 }
 
 export function toolIcon(tool: ToolId, tier = 1): string {
   if (tool === "scissors") {
-    return svg(`${shade}<circle cx="24" cy="40" r="6" fill="none" stroke="#8aa0b4" stroke-width="3"/><circle cx="40" cy="40" r="6" fill="none" stroke="#8aa0b4" stroke-width="3"/><path d="M28 36 L46 16 M36 36 L18 16" stroke="#f2f6f8" stroke-width="3"/>`);
+    return svg(glossy(
+      `<circle cx="22" cy="42" r="7" fill="#dff4ff" stroke="#2a6f8a" stroke-width="2.4"/>
+      <circle cx="42" cy="42" r="7" fill="#dff4ff" stroke="#2a6f8a" stroke-width="2.4"/>
+      <path d="M27 38 L50 14 M37 38 L14 14" stroke="#f7fbff" stroke-width="4" stroke-linecap="round"/>
+      <path d="M27 38 L50 14 M37 38 L14 14" stroke="#3aa0c8" stroke-width="2" stroke-linecap="round"/>`,
+    ));
   }
   if (tool === "wild") {
-    return svg(`${shade}<path d="M32 14 l4 10 h10 l-8 6 3 10-9-6-9 6 3-10-8-6 h10 z" fill="${tier >= 2 ? "#e7c56a" : "#fff"}" stroke="#f0b429" stroke-width="2"/>`);
+    const fill = tier >= 2 ? "#ffe14a" : "#fffdf8";
+    return svg(glossy(
+      `<rect x="14" y="16" width="26" height="34" rx="4" fill="${fill}" stroke="#6b4636" stroke-width="2" transform="rotate(-10 27 33)"/>
+      <rect x="24" y="12" width="28" height="38" rx="5" fill="#ffe9f6" stroke="#d43b86" stroke-width="2.3"/>
+      <path d="M38 22 l1.6 4.2 h4.4 l-3.5 2.6 1.3 4.2-3.8-2.6-3.8 2.6 1.3-4.2-3.5-2.6h4.4z" fill="#ffe56a" stroke="#e09a12" stroke-width="1"/>
+      <circle cx="32" cy="40" r="3.2" fill="#ff8ac4"/>
+      <circle cx="50" cy="14" r="2.2" fill="#fff" opacity=".9"/>
+      <circle cx="18" cy="18" r="1.6" fill="#fff"/>`,
+    ));
   }
   if (tool === "gems") {
-    return svg(`${shade}<path d="M20 28 h24 l-4 18 h-16 z" fill="#c9c2ff" stroke="#8b7cf7" stroke-width="2"/><path d="M24 28 l8-10 8 10" fill="#8b7cf7"/>`);
+    const g = gid("#e4dcff", "#7a6cf0");
+    return svg(glossy(
+      `<path d="M16 30 h32 l-6 20 h-20 z" fill="url(#${g.id})" stroke="#3a2e8a" stroke-width="2.2"/>
+      <path d="M20 30 l12-14 12 14" fill="#b7a8ff" stroke="#3a2e8a" stroke-width="2"/>
+      <path d="M24 30 l8 16 8-16" stroke="#fff" stroke-width="1.6" fill="none"/>`,
+      g.def,
+    ));
   }
-  return svg(`${shade}<rect x="18" y="24" width="28" height="22" rx="4" fill="#d7f3ff" stroke="#3aaed0" stroke-width="2"/><path d="M18 30 h28" stroke="#7ec8e3" stroke-width="2"/><circle cx="32" cy="20" r="4" fill="#fff"/>`);
+  const g = gid("#fff", "#7ad7f0");
+  return svg(glossy(
+    `<rect x="14" y="26" width="36" height="24" rx="5" fill="url(#${g.id})" stroke="#1d6f8a" stroke-width="2.3"/>
+    <path d="M14 34 h36" stroke="#1d6f8a" stroke-width="2"/>
+    <rect x="22" y="16" width="20" height="12" rx="3" fill="#f4c14e" stroke="#8a5a12" stroke-width="1.8"/>
+    <circle cx="32" cy="42" r="3" fill="#fff"/>`,
+    g.def,
+  ));
 }
 
 export function faceIcon(look: Look, skin: string, hairColor: string): string {
@@ -284,7 +376,14 @@ export function landmarkIcon(locationId: string): string {
 }
 
 export function iconCoin(): string {
-  return svg(`<circle cx="12" cy="12" r="8" fill="#f0b429"/><circle cx="12" cy="12" r="5" fill="none" stroke="#ffe7a8" stroke-width="1.5"/>`, "0 0 24 24");
+  return svg(
+    `<ellipse cx="12" cy="16" rx="7" ry="2.2" fill="#c98412"/>
+    <ellipse cx="12" cy="13.5" rx="7" ry="2.4" fill="#e7a023"/>
+    <ellipse cx="12" cy="11" rx="7" ry="2.4" fill="#f0b429"/>
+    <ellipse cx="12" cy="9" rx="7" ry="3" fill="#ffd56a" stroke="#c98412" stroke-width="1"/>
+    <ellipse cx="10" cy="8.2" rx="2.2" ry="1" fill="#fff" opacity=".75"/>`,
+    "0 0 24 24",
+  );
 }
 
 export function iconStar(): string {
@@ -292,7 +391,13 @@ export function iconStar(): string {
 }
 
 export function iconGem(): string {
-  return svg(`<path d="M7 8 h10 l3 4-8 8-8-8 z" fill="#8b7cf7"/><path d="M7 8 l5 12 5-12" stroke="#fff" stroke-width="1.2" fill="none"/>`, "0 0 24 24");
+  return svg(
+    `<path d="M6 9 h12 l3 4-9 9-9-9 z" fill="#6d5ce6"/>
+    <path d="M6 9 l6-6 6 6" fill="#b7a8ff"/>
+    <path d="M9 9 l3 11 3-11" fill="#efeaff" opacity=".85"/>
+    <path d="M8 8 l3-4" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>`,
+    "0 0 24 24",
+  );
 }
 
 export function iconBolt(): string {
@@ -320,6 +425,15 @@ export function iconHelp(): string {
 
 export function iconBubble(): string {
   return svg(`<circle cx="32" cy="32" r="16" fill="#fff" stroke="#9ad7ee" stroke-width="3"/><circle cx="26" cy="26" r="3" fill="#e7f7ff"/>`);
+}
+
+export function iconBag(): string {
+  return svg(
+    `<rect x="6" y="8" width="12" height="12" rx="3" fill="#fff" stroke="#8a4b12" stroke-width="1.6"/>
+    <path d="M9 8 V6 a3 3 0 0 1 6 0 V8" fill="none" stroke="#8a4b12" stroke-width="1.6"/>
+    <path d="M6 13 h12" stroke="#f0b429" stroke-width="1.6"/>`,
+    "0 0 24 24",
+  );
 }
 
 export function iconHome(): string {
